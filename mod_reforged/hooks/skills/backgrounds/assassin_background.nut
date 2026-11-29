@@ -30,6 +30,9 @@
 
 	q.getPerkGroupMultiplier = @() { function getPerkGroupMultiplier( _groupID, _perkTree )
 	{
+		if (::Reforged.Skills.getPerkGroupMultiplier_MeleeOnly(_groupID, _perkTree) == 0)
+			return 0;
+
 		switch (_groupID)
 		{
 			case "pg.rf_agile":
