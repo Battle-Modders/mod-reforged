@@ -1,6 +1,9 @@
 ::Reforged.HooksMod.hook("scripts/entity/world/party", function(q) {
+	// Set during ai_world_attack.onExecute when this party is actively chasing the player or escorted caravan.
 	q.m.RF_IsTargetingPlayer <- false;
+	// Latched while a party stays visible and targeting so we alert once per approach rather than every tick.
 	q.m.RF_IsLookoutAlerted <- false;
+	// Prevents repeated alerts if a chasing party flickers in and out of vision or fog of war.
 	q.m.RF_LookoutPauseCooldownUntil <- 0.0;
 
 	q.onUpdate = @(__original) { function onUpdate()
@@ -39,6 +42,7 @@
 		if (::World.State.m.IsGameAutoPaused || ::World.State.getMenuStack().hasBacksteps())
 			return;
 
+		// Don't alert for a party the player explicitly clicked to attack.
 		if (!::MSU.isNull(::World.State.m.AutoAttack) && ::World.State.m.AutoAttack.getID() == this.getID())
 			return;
 
@@ -47,6 +51,8 @@
 
 		if (!::World.State.isPaused())
 		{
+			// Defer to world_state.onUpdate (main thread): party.onUpdate runs in onProcessInThread
+			// (background thread), where Coherent UI calls (topbar buttons and pause message) are dropped.
 			::World.State.RF_queueLookoutAlert(mode);
 		}
 	}}.onUpdate;

@@ -3,6 +3,8 @@
 	q.m.RF_LookoutSlowMoSpeedMult <- 0.25;
 	q.m.RF_PendingLookoutAlert <- null;
 
+	// Queued from party.onUpdate (background thread) and consumed at the start of onUpdate (main thread)
+	// so pause/slow-motion state and Coherent UI updates execute safely on the main thread.
 	q.RF_queueLookoutAlert <- { function RF_queueLookoutAlert( _mode )
 	{
 		this.m.RF_PendingLookoutAlert = _mode;
@@ -79,6 +81,8 @@
 
 		if (slowMoActive)
 		{
+			// Vanilla onUpdate() resets World speed to max(LastWorldSpeedMult, MinWorldSpeedMult) every frame.
+			// Swap both temporarily so slow motion holds without overwriting the player's selected speed.
 			local savedLastSpeed = this.m.LastWorldSpeedMult;
 			local savedMinSpeed = this.m.MinWorldSpeedMult;
 			local slowSpeed = ::Const.World.SpeedSettings.NormalMult * this.m.RF_LookoutSlowMoSpeedMult;
@@ -121,6 +125,7 @@
 			this.RF_cancelLookoutSlowMotion(false);
 			if (_f || this.m.IsGameAutoPaused)
 			{
+				// Restore pre-slow-mo speed before vanilla setPause() snapshots ::World.getSpeedMult() into LastWorldSpeedMult.
 				::World.setSpeedMult(this.m.LastWorldSpeedMult);
 			}
 		}
