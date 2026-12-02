@@ -52,6 +52,7 @@ RF_ScoutingOverlay.prototype.removeBar = function( _id )
 	delete this.mBars[_id];
 };
 
+// Cache bar dimensions per font-size because CSS sizes are in em and only change when zoom-driven font-size changes
 RF_ScoutingOverlay.measureBar = function( _bar )
 {
 	var size = _bar.data('rf-size');
@@ -76,6 +77,7 @@ RF_ScoutingOverlay.prototype.setBars = function( _bars )
 	var items = [];
 	var i, data, bar;
 
+	// Three-pass layout (DOM writes -> layout reads -> position writes) avoids forced synchronous reflows per bar.
 	// First pass: create/update DOM and scale before measuring
 	for (i = 0; i < _bars.length; i++)
 	{

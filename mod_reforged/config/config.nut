@@ -16,7 +16,7 @@
 	},
 
 	Scouting = {
-		MaxTileDistance = 3,
+		MaxTileDistance = 3, // Max world-tile distance from a location at which the player can scout it (or hold scouting progress without decay)
 		UpdateInterval = 0.25, // Virtual seconds between scouting updates
 		FactionDurationSeconds = ::World.getTime().SecondsPerDay * 0.5, // In-game seconds to scout faction 0 -> 100% (linear)
 		GarrisonDurationSeconds = ::World.getTime().SecondsPerDay * 0.5, // In-game seconds to scout garrison 0 -> 100% (logarithmic)
@@ -24,6 +24,8 @@
 		GarrisonDecayDurationSeconds = ::World.getTime().SecondsPerDay * 2.0, // In-game seconds away to decay garrison 100 -> 0%
 		FactionDecayDurationSeconds = ::World.getTime().SecondsPerDay * 2.0, // In-game seconds away to decay faction 100 -> 0%
 		LookoutSpeedMult = 2.0,
+		// Display names and generic icons used for scouted-but-unrevealed garrisons per FactionType.
+		// Factions without Name/NameSingular (e.g. NobleHouse, Settlement) fall back to faction.getName() with "unit(s) of <FactionName>" phrasing.
 		FactionInfo = {
 			[::Const.FactionType.Bandits] = { Name = "Bandits", NameSingular = "Bandit", Icon = "ui/orientation/bandit_raider_orientation.png" },
 			[::Const.FactionType.Barbarians] = { Name = "Barbarians", NameSingular = "Barbarian", Icon = "ui/orientation/wildman_02_orientation.png" },

@@ -8,7 +8,7 @@
 		BannerExtraPx = 45.0,	// extra screen px above OffsetY when location_banner is visible (banner does not scale with zoom)
 		MinScale = 0.65,
 		MaxScale = 1.15,
-		ReferenceUIScale = 1.7
+		ReferenceUIScale = 1.7	// UI scale at which bar rem sizes were tuned; scale divides by current UIScale to stay consistent across UI scales
 	},
 
 	__State = null,
@@ -38,6 +38,7 @@
 		return ::Math.maxf(this.Layout.MinScale, ::Math.minf(this.Layout.MaxScale, 1.0 / _camera.Zoom));
 	}
 
+	// Only show bars on the live world map when no modal screen/menu or loading screen is covering it
 	function canShow()
 	{
 		if (::MSU.isNull(::World.State) || ::MSU.isNull(::World.EntityManager) || ::MSU.isNull(::World.Assets))
@@ -78,6 +79,7 @@
 	{
 		local l = this.Layout;
 		local pos = _location.getPos();
+		// Convert world units to CSS px (world Y points up, CSS Y points down)
 		local f = 1.0 / (_camera.Zoom * _camera.UIScale);
 		local x = (pos.X - _camera.X) * f;
 		local y = (_camera.Y - pos.Y - l.OffsetY) * f;
@@ -101,6 +103,7 @@
 		};
 	}
 
+	// Compact fingerprint of camera + visible bar states used to skip redundant JS asyncCall IPC on unchanged frames
 	function buildStateKey( _bars, _camera )
 	{
 		local key = format("%.2f,%.2f,%.4f,%.3f", _camera.X, _camera.Y, _camera.Zoom, _camera.UIScale);

@@ -12,12 +12,14 @@
 	q.clear = @(__original) { function clear()
 	{
 		__original();
+		// Reset timestamp so the first tick of a new campaign does not compute a bogus dt from a prior session
 		this.m.RF_LastScoutingUpdateTime = 0.0;
 	}}.clear;
 
 	q.onDeserialize = @(__original) { function onDeserialize( _in )
 	{
 		__original(_in);
+		// Reset timestamp on load because Time.getVirtualTimeF() resets per session/save
 		this.m.RF_LastScoutingUpdateTime = 0.0;
 	}}.onDeserialize;
 
@@ -27,15 +29,18 @@
 		this.RF_updateLocationScouting();
 	}}.update;
 
+	// Periodically advances scouting progress (when camping nearby) or decays it (when away) for all world locations
 	q.RF_updateLocationScouting <- { function RF_updateLocationScouting()
 	{
 		local now = ::Time.getVirtualTimeF();
+		// Initialize on first tick or guard against virtual time jumping backwards (e.g. after a load)
 		if (this.m.RF_LastScoutingUpdateTime <= 0.0 || now < this.m.RF_LastScoutingUpdateTime)
 		{
 			this.m.RF_LastScoutingUpdateTime = now;
 			return;
 		}
 
+		// Throttle updates to UpdateInterval to avoid iterating all locations every frame
 		local dt = now - this.m.RF_LastScoutingUpdateTime;
 		if (dt < ::Reforged.Config.Scouting.UpdateInterval)
 			return;
@@ -47,6 +52,7 @@
 
 		foreach (loc in ::World.EntityManager.getLocations())
 		{
+			// Also update locations that are no longer scoutable if they still hold scores that need to decay
 			if (loc.RF_isScoutable() || loc.RF_getScoutingScoreFaction() > 0.0 || loc.RF_getScoutingScoreGarrison() > 0.0)
 			{
 				loc.RF_updateScouting(dt, isCamping, speedMult);
