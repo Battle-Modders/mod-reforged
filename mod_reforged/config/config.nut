@@ -27,7 +27,7 @@
 		// Display names and generic icons used for scouted-but-unrevealed garrisons per FactionType.
 		// Factions without Name/NameSingular (e.g. NobleHouse, Settlement) fall back to faction.getName() with "unit(s) of <FactionName>" phrasing.
 		FactionInfo = {
-			[::Const.FactionType.Bandits] = { Name = "Bandits", NameSingular = "Bandit", Icon = "ui/orientation/bandit_raider_orientation.png" },
+			[::Const.FactionType.Bandits] = { Name = "Brigands", NameSingular = "Brigand", Icon = "ui/orientation/bandit_raider_orientation.png" },
 			[::Const.FactionType.Barbarians] = { Name = "Barbarians", NameSingular = "Barbarian", Icon = "ui/orientation/wildman_02_orientation.png" },
 			[::Const.FactionType.OrientalBandits] = { Name = "Nomads", NameSingular = "Nomad", Icon = "ui/orientation/nomad_02_orientation.png" },
 			[::Const.FactionType.Orcs] = { Name = "Orcs", NameSingular = "Orc", Icon = "ui/orientation/orc_02_orientation.png" },
