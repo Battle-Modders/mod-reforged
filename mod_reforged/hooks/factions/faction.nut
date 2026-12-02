@@ -66,6 +66,15 @@
 		return this.getName();
 	}}.RF_getScoutingName;
 
+	q.RF_getScoutingNameSingular <- { function RF_getScoutingNameSingular()
+	{
+		local type = this.getType();
+		if (type in ::Reforged.Config.Scouting.FactionInfo && "NameSingular" in ::Reforged.Config.Scouting.FactionInfo[type])
+			return ::Reforged.Config.Scouting.FactionInfo[type].NameSingular;
+
+		return null;
+	}}.RF_getScoutingNameSingular;
+
 	q.RF_getScoutingIcon <- { function RF_getScoutingIcon()
 	{
 		local type = this.getType();
