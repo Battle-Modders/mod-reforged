@@ -13,5 +13,30 @@
 		Tier3 = 30,
 		Tier2 = 20,
 		Tier1 = 10
+	},
+
+	Scouting = {
+		MaxTileDistance = 3,
+		UpdateInterval = 0.25, // Virtual seconds between scouting updates
+		FactionDurationHours = 2.0, // In-game hours to scout faction 0 -> 100% (linear)
+		GarrisonDurationHours = 10.0, // In-game hours to scout garrison 0 -> 100% (logarithmic)
+		GarrisonCurveSteepness = 9.0, // Logarithmic steepness parameter k in S(u) = 100 * ln(1 + k*u) / ln(1 + k)
+		GarrisonDecayDurationHours = 48.0, // In-game hours away to decay garrison 100 -> 0%
+		FactionDecayDurationHours = 48.0, // In-game hours away to decay faction 100 -> 0%
+		LookoutSpeedMult = 2.0,
+		FactionInfo = {
+			[::Const.FactionType.Bandits] = { Name = "Bandits", Icon = "ui/orientation/bandit_raider_orientation.png" },
+			[::Const.FactionType.Barbarians] = { Name = "Barbarians", Icon = "ui/orientation/wildman_02_orientation.png" },
+			[::Const.FactionType.OrientalBandits] = { Name = "Nomads", Icon = "ui/orientation/nomad_02_orientation.png" },
+			[::Const.FactionType.Orcs] = { Name = "Orcs", Icon = "ui/orientation/orc_02_orientation.png" },
+			[::Const.FactionType.Goblins] = { Name = "Goblins", Icon = "ui/orientation/goblin_01_orientation.png" },
+			[::Const.FactionType.Undead] = { Name = "Ancient Dead", Icon = "ui/orientation/skeleton_01_orientation.png" },
+			[::Const.FactionType.Zombies] = { Name = "Undead", Icon = "ui/orientation/zombie_01_orientation.png" },
+			[::Const.FactionType.RF_Draugr] = { Name = "Barrowkin", Icon = "ui/orientation/rf_draugr_thrall_orientation.png" },
+			[::Const.FactionType.Beasts] = { Name = "Beasts", Icon = "ui/orientation/direwolf_01_orientation.png" },
+			[::Const.FactionType.NobleHouse] = { Icon = "ui/orientation/footman_veteran_orientation.png" },
+			[::Const.FactionType.OrientalCityState] = { Icon = "ui/orientation/conscript_orientation.png" },
+			[::Const.FactionType.Settlement] = { Icon = "ui/orientation/militia_orientation.png" }
+		}
 	}
 }

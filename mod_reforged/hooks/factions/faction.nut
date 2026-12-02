@@ -56,4 +56,22 @@
 
 		return ret;
 	}}.RF_getTooltip;
+
+	q.RF_getScoutingName <- { function RF_getScoutingName()
+	{
+		local type = this.getType();
+		if (type in ::Reforged.Config.Scouting.FactionInfo && "Name" in ::Reforged.Config.Scouting.FactionInfo[type])
+			return ::Reforged.Config.Scouting.FactionInfo[type].Name;
+
+		return this.getName();
+	}}.RF_getScoutingName;
+
+	q.RF_getScoutingIcon <- { function RF_getScoutingIcon()
+	{
+		local type = this.getType();
+		if (type in ::Reforged.Config.Scouting.FactionInfo && "Icon" in ::Reforged.Config.Scouting.FactionInfo[type])
+			return ::Reforged.Config.Scouting.FactionInfo[type].Icon;
+
+		return "ui/orientation/player_01_orientation.png";
+	}}.RF_getScoutingIcon;
 });
