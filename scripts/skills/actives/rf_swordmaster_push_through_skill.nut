@@ -35,19 +35,31 @@ this.rf_swordmaster_push_through_skill <- ::inherit("scripts/skills/actives/line
 			text = ::Reforged.Mod.Tooltips.parseString("Will [stagger|Skill+staggered_effect] the target")
 		});
 
-		ret.push({
-			id = 11,
-			type = "text",
-			icon = "ui/icons/special.png",
-			text = ::Reforged.Mod.Tooltips.parseString("Perform a free " + ::Reforged.NestedTooltips.getNestedSkillName(this.getContainer().getAttackOfOpportunity()) + " on the target")
-		});
-
-		ret.push({
-			id = 12,
-			type = "text",
-			icon = "ui/icons/special.png",
-			text = ::Reforged.Mod.Tooltips.parseString("If the attack is successful, automatically use [$ $|Skill+line_breaker] for free on the target")
-		});
+		local aoo = this.getContainer().getAttackOfOpportunity();
+		if (aoo != null)
+		{
+			ret.push({
+				id = 11,
+				type = "text",
+				icon = "ui/icons/special.png",
+				text = ::Reforged.Mod.Tooltips.parseString("Perform a free " + ::Reforged.NestedTooltips.getNestedSkillName(this.getContainer().getAttackOfOpportunity()) + " on the target")
+			});
+			ret.push({
+				id = 12,
+				type = "text",
+				icon = "ui/icons/special.png",
+				text = ::Reforged.Mod.Tooltips.parseString("If the attack is successful, automatically use [$ $|Skill+line_breaker] for free on the target")
+			});
+		}
+		else
+		{
+			ret.push({
+				id = 11,
+				type = "text",
+				icon = "ui/icons/warning.png",
+				text = ::MSU.Text.colorNegative("Requires an attack that exerts [zone of control|Concept.ZoneOfControl]")
+			});
+		}
 
 		if (actor.getCurrentProperties().IsRooted)
 		{
@@ -84,7 +96,7 @@ this.rf_swordmaster_push_through_skill <- ::inherit("scripts/skills/actives/line
 	function isUsable()
 	{
 		local actor = this.getContainer().getActor();
-		return this.line_breaker.isUsable() && !actor.getCurrentProperties().IsRooted && !actor.getCurrentProperties().IsStunned && this.isEnabled();
+		return this.line_breaker.isUsable() && !actor.getCurrentProperties().IsRooted && !actor.getCurrentProperties().IsStunned && this.isEnabled() && this.getContainer().getAttackOfOpportunity() != null;
 	}
 
 	function onUse( _user, _targetTile )
