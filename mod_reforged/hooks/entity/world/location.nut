@@ -248,10 +248,6 @@
 		if (_dtSeconds <= 0.0)
 			return;
 
-		local secondsPerHour = ::World.getTime().SecondsPerHour.tofloat();
-		if (secondsPerHour <= 0.0)
-			return;
-
 		local cfg = ::Reforged.Config.Scouting;
 		local flags = this.getFlags();
 		local factionScore = flags.getAsFloat("RF_ScoutingScoreFaction");
@@ -266,7 +262,7 @@
 
 			if (factionScore < 100.0)
 			{
-				local duration = cfg.FactionDurationHours * secondsPerHour;
+				local duration = cfg.FactionDurationSeconds.tofloat();
 				local needed = duration * (100.0 - factionScore) / 100.0;
 				if (remaining >= needed)
 				{
@@ -287,7 +283,7 @@
 				flags.set("RF_ScoutingFactionRevealed", true);
 
 				local k = cfg.GarrisonCurveSteepness;
-				local duration = cfg.GarrisonDurationHours * secondsPerHour;
+				local duration = cfg.GarrisonDurationSeconds.tofloat();
 				local u = (::Math.pow(1.0 + k, garrisonScore / 100.0) - 1.0) / k;
 				local uNew = ::Math.minf(1.0, u + remaining / duration);
 				garrisonScore = uNew >= 1.0 ? 100.0 : ::Math.minf(100.0, 100.0 * ::log(1.0 + k * uNew) / ::log(1.0 + k));
@@ -306,7 +302,7 @@
 
 		if (garrisonScore > 0.0)
 		{
-			local duration = cfg.GarrisonDecayDurationHours * secondsPerHour;
+			local duration = cfg.GarrisonDecayDurationSeconds.tofloat();
 			local timeToZero = duration * (garrisonScore / 100.0);
 			if (remaining >= timeToZero)
 			{
@@ -323,7 +319,7 @@
 
 		if (garrisonScore <= 0.0 && factionScore > 0.0 && remaining > 0.0)
 		{
-			local duration = cfg.FactionDecayDurationHours * secondsPerHour;
+			local duration = cfg.FactionDecayDurationSeconds.tofloat();
 			local timeToZero = duration * (factionScore / 100.0);
 			if (remaining >= timeToZero)
 			{

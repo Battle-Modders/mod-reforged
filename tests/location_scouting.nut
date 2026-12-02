@@ -166,7 +166,6 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 
 	local loc = spawnTestLocation("scripts/entity/world/locations/orc_ruins_location", nearTile, ::Const.FactionType.Orcs);
 	local cfg = ::Reforged.Config.Scouting;
-	local secPerHour = ::World.getTime().SecondsPerHour.tofloat();
 
 	local err = null;
 	try
@@ -190,7 +189,7 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		::BBTest.assertEq("Garrison: 0%", scoutCamp0.children[1].text);
 
 		// Half of faction duration -> 50% faction, still hidden
-		loc.RF_updateScouting(cfg.FactionDurationHours * 0.5 * secPerHour, true, 1.0);
+		loc.RF_updateScouting(cfg.FactionDurationSeconds * 0.5, true, 1.0);
 		::BBTest.assertNear(50.0, loc.RF_getScoutingScoreFaction(), 0.01);
 		::BBTest.assertNear(0.0, loc.RF_getScoutingScoreGarrison(), 0.01);
 		::BBTest.assert(!loc.RF_isScoutingFactionRevealed(), "faction should not be revealed at 50%");
@@ -202,7 +201,7 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		::BBTest.assertEq("Garrison: 0%", scoutCamp50.children[1].text);
 
 		// Remaining half of faction duration -> 100% faction, 0% garrison, faction revealed
-		loc.RF_updateScouting(cfg.FactionDurationHours * 0.5 * secPerHour, true, 1.0);
+		loc.RF_updateScouting(cfg.FactionDurationSeconds * 0.5, true, 1.0);
 		::BBTest.assertNear(100.0, loc.RF_getScoutingScoreFaction(), 0.01);
 		::BBTest.assertNear(0.0, loc.RF_getScoutingScoreGarrison(), 0.01);
 		::BBTest.assert(loc.RF_isScoutingFactionRevealed(), "faction should be revealed at 100%");
@@ -212,18 +211,18 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		::BBTest.assert(factionEntry != null, "tooltip should show negative-colored 'Unknown garrison' of Orcs");
 		::BBTest.assertEq("ui/orientation/orc_02_orientation.png", factionEntry.icon);
 
-		// Verify logarithmic garrison curve: 4 quarters of GarrisonDurationHours
-		local qHours = cfg.GarrisonDurationHours * 0.25;
-		loc.RF_updateScouting(qHours * secPerHour, true, 1.0);
+		// Verify logarithmic garrison curve: 4 quarters of GarrisonDurationSeconds
+		local qSeconds = cfg.GarrisonDurationSeconds * 0.25;
+		loc.RF_updateScouting(qSeconds, true, 1.0);
 		local s25 = loc.RF_getScoutingScoreGarrison();
 
-		loc.RF_updateScouting(qHours * secPerHour, true, 1.0);
+		loc.RF_updateScouting(qSeconds, true, 1.0);
 		local s50 = loc.RF_getScoutingScoreGarrison();
 
-		loc.RF_updateScouting(qHours * secPerHour, true, 1.0);
+		loc.RF_updateScouting(qSeconds, true, 1.0);
 		local s75 = loc.RF_getScoutingScoreGarrison();
 
-		loc.RF_updateScouting(qHours * secPerHour, true, 1.0);
+		loc.RF_updateScouting(qSeconds, true, 1.0);
 		local s100 = loc.RF_getScoutingScoreGarrison();
 
 		local g1 = s25;
@@ -233,11 +232,11 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 
 		::BBTest.assert(g1 > g2 && g2 > g3 && g3 > g4, format("garrison curve must slow down monotonically (%.2f > %.2f > %.2f > %.2f)", g1, g2, g3, g4));
 		::BBTest.assertNear(100.0, s100, 0.01);
-		::BBTest.assert(cfg.FactionDurationHours + cfg.GarrisonDurationHours <= 12.0, "total scouting duration should finish within half an in-game day (12h)");
+		::BBTest.assertNear(::World.getTime().SecondsPerDay.tofloat(), cfg.FactionDurationSeconds + cfg.GarrisonDurationSeconds, 0.01, "total scouting duration should be one in-game day");
 
 		// Verify spillover from faction to garrison in a single step
 		loc.RF_resetScouting();
-		loc.RF_updateScouting((cfg.FactionDurationHours + 1.0) * secPerHour, true, 1.0);
+		loc.RF_updateScouting(cfg.FactionDurationSeconds + 1.0, true, 1.0);
 		::BBTest.assertNear(100.0, loc.RF_getScoutingScoreFaction(), 0.01);
 		::BBTest.assert(loc.RF_getScoutingScoreGarrison() > 0.0, "spillover time past faction 100% should advance garrison score");
 	}
@@ -364,7 +363,6 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 	local nearLoc = spawnTestLocation("scripts/entity/world/locations/orc_ruins_location", nearTile, ::Const.FactionType.Orcs);
 	local farLoc = spawnTestLocation("scripts/entity/world/locations/orc_ruins_location", farTile, ::Const.FactionType.Orcs);
 	local cfg = ::Reforged.Config.Scouting;
-	local secPerHour = ::World.getTime().SecondsPerHour.tofloat();
 
 	local err = null;
 	try
@@ -373,7 +371,7 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		nearLoc.getFlags().set("RF_ScoutingScoreFaction", 100.0);
 		nearLoc.getFlags().set("RF_ScoutingFactionRevealed", true);
 		nearLoc.getFlags().set("RF_ScoutingScoreGarrison", 60.0);
-		nearLoc.RF_updateScouting(10.0 * secPerHour, false, 1.0);
+		nearLoc.RF_updateScouting(::World.getTime().SecondsPerDay * 0.5, false, 1.0);
 		::BBTest.assertNear(100.0, nearLoc.RF_getScoutingScoreFaction(), 0.01);
 		::BBTest.assertNear(60.0, nearLoc.RF_getScoutingScoreGarrison(), 0.01);
 
@@ -382,12 +380,12 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		farLoc.getFlags().set("RF_ScoutingFactionRevealed", true);
 		farLoc.getFlags().set("RF_ScoutingScoreGarrison", 100.0);
 
-		farLoc.RF_updateScouting(cfg.GarrisonDecayDurationHours * 0.5 * secPerHour, false, 1.0);
+		farLoc.RF_updateScouting(cfg.GarrisonDecayDurationSeconds * 0.5, false, 1.0);
 		::BBTest.assertNear(50.0, farLoc.RF_getScoutingScoreGarrison(), 0.01);
 		::BBTest.assertNear(100.0, farLoc.RF_getScoutingScoreFaction(), 0.01);
 
 		// Finish garrison decay + half of faction decay -> garrison 0, faction 50, faction STILL revealed (hysteresis)
-		farLoc.RF_updateScouting((cfg.GarrisonDecayDurationHours * 0.5 + cfg.FactionDecayDurationHours * 0.5) * secPerHour, false, 1.0);
+		farLoc.RF_updateScouting(cfg.GarrisonDecayDurationSeconds * 0.5 + cfg.FactionDecayDurationSeconds * 0.5, false, 1.0);
 		::BBTest.assertNear(0.0, farLoc.RF_getScoutingScoreGarrison(), 0.01);
 		::BBTest.assert(!farLoc.getFlags().has("RF_ScoutingScoreGarrison"), "zeroed garrison flag should be removed");
 		::BBTest.assertNear(50.0, farLoc.RF_getScoutingScoreFaction(), 0.01);
@@ -395,7 +393,7 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		::BBTest.assert(hasTooltipText(farLoc.getTooltip(), ::MSU.Text.colorNegative("Unknown garrison") + " of Orcs"), "tooltip should keep faction revealed during decay");
 
 		// Finish faction decay -> faction 0, all flags cleared, reverts to Unknown garrison
-		farLoc.RF_updateScouting(cfg.FactionDecayDurationHours * 0.5 * secPerHour, false, 1.0);
+		farLoc.RF_updateScouting(cfg.FactionDecayDurationSeconds * 0.5, false, 1.0);
 		::BBTest.assertNear(0.0, farLoc.RF_getScoutingScoreFaction(), 0.01);
 		::BBTest.assert(!farLoc.getFlags().has("RF_ScoutingScoreFaction"), "zeroed faction flag should be removed");
 		::BBTest.assert(!farLoc.RF_isScoutingFactionRevealed(), "faction should hide once decayed to 0%");
@@ -491,9 +489,8 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		::World.Assets.resetToDefaults();
 		::BBTest.assertNear(2.0, ::World.Assets.m.RF_ScoutingSpeedMult, 0.001, "RF_ScoutingSpeedMult must not compound across resets");
 
-		// Half of FactionDurationHours should reach 100% with Lookout
-		local secPerHour = ::World.getTime().SecondsPerHour.tofloat();
-		loc.RF_updateScouting(::Reforged.Config.Scouting.FactionDurationHours * 0.5 * secPerHour, true, ::World.Assets.m.RF_ScoutingSpeedMult);
+		// Half of FactionDurationSeconds should reach 100% with Lookout
+		loc.RF_updateScouting(::Reforged.Config.Scouting.FactionDurationSeconds * 0.5, true, ::World.Assets.m.RF_ScoutingSpeedMult);
 		::BBTest.assertNear(100.0, loc.RF_getScoutingScoreFaction(), 0.01);
 	}
 	catch (_e)
