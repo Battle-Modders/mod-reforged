@@ -83,4 +83,15 @@
 
 		return "ui/orientation/player_01_orientation.png";
 	}}.RF_getScoutingIcon;
+
+	// Bare icon filename without "ui/orientation/" prefix or ".png" suffix (used by WorldCombatDialog)
+	q.RF_getScoutingIconName <- { function RF_getScoutingIconName()
+	{
+		local icon = this.RF_getScoutingIcon();
+		if (icon.find("ui/orientation/") == 0)
+			icon = icon.slice("ui/orientation/".len());
+		if (icon.len() > 4 && icon.slice(icon.len() - 4) == ".png")
+			icon = icon.slice(0, icon.len() - 4);
+		return icon;
+	}}.RF_getScoutingIconName;
 });
