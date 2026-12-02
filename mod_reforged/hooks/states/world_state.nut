@@ -1,6 +1,33 @@
 ::Reforged.HooksMod.hook("scripts/states/world_state", function(q) {
 	q.m.RF_LookoutSlowMoEndTime <- 0.0;
 	q.m.RF_LookoutSlowMoSpeedMult <- 0.25;
+	q.m.RF_PendingLookoutAlert <- null;
+
+	q.RF_queueLookoutAlert <- { function RF_queueLookoutAlert( _mode )
+	{
+		this.m.RF_PendingLookoutAlert = _mode;
+	}}.RF_queueLookoutAlert;
+
+	q.RF_executeLookoutAlert <- { function RF_executeLookoutAlert( _mode )
+	{
+		if (this.isPaused() || this.m.IsGameAutoPaused || this.getMenuStack().hasBacksteps())
+			return;
+
+		if (_mode == "Pause")
+		{
+			this.setPause(true);
+			this.playEnemyDiscoveredSound();
+			if (("TopbarDayTimeModule" in ::World) && ::World.TopbarDayTimeModule != null)
+			{
+				::World.TopbarDayTimeModule.showMessage("ENEMY APPROACHING", "Paused (Press Spacebar)");
+			}
+		}
+		else if (_mode == "Slow Motion")
+		{
+			this.RF_triggerLookoutSlowMotion(1.0);
+			this.playEnemyDiscoveredSound();
+		}
+	}}.RF_executeLookoutAlert;
 
 	q.RF_isLookoutSlowMotionActive <- { function RF_isLookoutSlowMotionActive()
 	{
@@ -14,7 +41,7 @@
 
 		if (("TopbarDayTimeModule" in ::World) && ::World.TopbarDayTimeModule != null)
 		{
-			::World.TopbarDayTimeModule.showMessage("ENEMY APPROACHING", "");
+			::World.TopbarDayTimeModule.showMessage("ENEMY APPROACHING", "Slowing Down (Press Spacebar to Pause)");
 		}
 	}}.RF_triggerLookoutSlowMotion;
 
@@ -40,6 +67,13 @@
 
 	q.onUpdate = @(__original) { function onUpdate()
 	{
+		if (this.m.RF_PendingLookoutAlert != null)
+		{
+			local mode = this.m.RF_PendingLookoutAlert;
+			this.m.RF_PendingLookoutAlert = null;
+			this.RF_executeLookoutAlert(mode);
+		}
+
 		local slowMoWasActive = this.m.RF_LookoutSlowMoEndTime > 0.0;
 		local slowMoActive = slowMoWasActive && !this.isPaused() && ::Time.getRealTimeF() < this.m.RF_LookoutSlowMoEndTime;
 
@@ -114,6 +148,7 @@
 
 	q.onHide = @(__original) { function onHide()
 	{
+		this.m.RF_PendingLookoutAlert = null;
 		this.RF_cancelLookoutSlowMotion(false);
 		__original();
 	}}.onHide;

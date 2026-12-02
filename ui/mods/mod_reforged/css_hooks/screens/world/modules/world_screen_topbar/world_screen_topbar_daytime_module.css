@@ -1,0 +1,9 @@
+.world-screen .paused-label,
+.world-screen .paused-spacebar-label
+{
+	width: 60.0rem;
+	margin-left: -23.6rem;
+	text-align: center;
+	white-space: nowrap;
+	pointer-events: none;
+}

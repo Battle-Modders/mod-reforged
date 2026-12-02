@@ -88,9 +88,14 @@ local function restoreTestFormation()
 
 local function cleanupWorldTest()
 {
-	while (::World.State.getMenuStack().hasBacksteps())
-		::World.State.getMenuStack().pop();
+	if (::World.Events.m.ActiveEvent != null)
+		::World.Events.processInput(0);
 
+	while (::World.State.getMenuStack().hasBacksteps())
+		::World.State.getMenuStack().pop(true);
+
+	if ("RF_PendingLookoutAlert" in ::World.State.m)
+		::World.State.m.RF_PendingLookoutAlert = null;
 	::World.State.RF_cancelLookoutSlowMotion(true);
 
 	foreach (p in spawnedParties)
@@ -195,34 +200,77 @@ local function refreshVisibility( _party )
 	::BBTest.assert(effects.find("Prevents your formation from being scattered when ambushed") != null, "effects list includes ambush formation description");
 }, { Phase = ::BBTest.Phase.World });
 
+local function readTopbarPauseUIExpr()
+{
+	return "(function(){"
+		+ "var p = $('.world-screen .paused-label');"
+		+ "var s = $('.world-screen .paused-spacebar-label');"
+		+ "var pauseImg = $('.world-screen .topbar-daytime-module .l-pause-button img').attr('src') || '';"
+		+ "var normalImg = $('.world-screen .topbar-daytime-module .l-normal-time-button img').attr('src') || '';"
+		+ "var fastImg = $('.world-screen .topbar-daytime-module .l-fast-time-button img').attr('src') || '';"
+		+ "var pr = p.length ? p[0].getBoundingClientRect() : null;"
+		+ "var sr = s.length ? s[0].getBoundingClientRect() : null;"
+		+ "return {"
+		+ "  visible: p.hasClass('display-block'),"
+		+ "  subVisible: s.hasClass('display-block'),"
+		+ "  header: p.text(),"
+		+ "  subheader: s.text(),"
+		+ "  pauseActive: pauseImg.length > 0 && pauseImg.indexOf('_sw.png') === -1,"
+		+ "  normalActive: normalImg.length > 0 && normalImg.indexOf('_sw.png') === -1,"
+		+ "  fastActive: fastImg.length > 0 && fastImg.indexOf('_sw.png') === -1,"
+		+ "  headerCenterOffset: (pr && pr.right > pr.left) ? Math.abs((pr.left + pr.right) / 2 - window.innerWidth / 2) : -1,"
+		+ "  subCenterOffset: (sr && sr.right > sr.left) ? Math.abs((sr.left + sr.right) / 2 - window.innerWidth / 2) : -1"
+		+ "};"
+		+ "})()";
+}
+
 ::BBTest.add("lookout_autopause_on_attack", function() {
 	cleanupWorldTest();
+	setAlertMode("Pause");
 	setLookout(true);
 
 	local player = ::World.State.getPlayer();
-	local tile = findTileInRange(player.getTile(), 110.0, 200.0, true);
+	local tile = findTileInRange(player.getTile(), 180.0, 260.0, true);
 	local party = spawnHostilePartyAt(tile);
+	party.setMovementSpeed(10.0);
 
 	party.getController().onOpponentSighted(player);
 	refreshVisibility(party);
 	yield ::BBTest.waitFrames(3);
 	::BBTest.assert(!party.isHiddenToPlayer(), "test party should be visible to player");
 
+	::World.State.getWorldScreen().show();
 	party.m.RF_IsLookoutAlerted = false;
 	party.m.RF_LookoutPauseCooldownUntil = 0.0;
-	::World.State.setPause(false);
-	::BBTest.assert(!::World.State.isPaused(), "game starts unpaused");
+	::World.State.setFastTime();
+	::BBTest.assert(!::World.State.isPaused(), "game starts unpaused at Fast speed");
 
-	party.onUpdate();
+	// Wait for the real background thread (onProcessInThread -> party.onUpdate -> world_state.onUpdate) to trigger pause
+	yield ::BBTest.waitUntil(@() ::World.State.isPaused(), 3000, "Lookout should pause via real world update loop");
+	yield ::BBTest.waitFrames(3);
 
 	::BBTest.assert(party.m.RF_IsTargetingPlayer, "party should be marked as targeting player");
 	::BBTest.assert(party.m.RF_IsLookoutAlerted, "party should be marked alerted");
 	::BBTest.assert(party.m.RF_LookoutPauseCooldownUntil >= ::Time.getVirtualTimeF() + 9.0, "cooldown should be set to ~10s ahead");
 	::BBTest.assert(::World.State.isPaused(), "Lookout should pause the game when visible enemy targets player");
 
+	// Verify UI: message shown, centered, and topbar pause button highlighted
+	yield ::BBTest.evalJS(readTopbarPauseUIExpr());
+	local ui = ::BBTest.LastJSResult;
+	::BBTest.assert(ui != null, "topbar UI query returned result");
+	::BBTest.assert(ui.visible, "pause header message should be visible after Lookout pause");
+	::BBTest.assert(ui.subVisible, "pause subheader message should be visible after Lookout pause");
+	::BBTest.assertEq("ENEMY APPROACHING", ui.header, "header should say ENEMY APPROACHING");
+	::BBTest.assertEq("Paused (Press Spacebar)", ui.subheader, "subheader should indicate Paused (Press Spacebar)");
+	::BBTest.assert(ui.pauseActive, "topbar Pause button should be highlighted");
+	::BBTest.assert(!ui.fastActive, "topbar Fast button should no longer be highlighted");
+	::BBTest.assert(ui.headerCenterOffset >= 0 && ui.headerCenterOffset < 10.0, format("header should be horizontally centered (offset=%.1f)", ui.headerCenterOffset));
+	::BBTest.assert(ui.subCenterOffset >= 0 && ui.subCenterOffset < 10.0, format("subheader should be horizontally centered (offset=%.1f)", ui.subCenterOffset));
+
 	// Unpausing while the same party keeps targeting must not re-pause
 	::World.State.setPause(false);
 	party.onUpdate();
+	yield ::BBTest.waitFrames(2);
 	::BBTest.assert(!::World.State.isPaused(), "Lookout should not re-pause while party remains alerted");
 
 	cleanupWorldTest();
@@ -249,6 +297,7 @@ local function refreshVisibility( _party )
 
 	::World.State.setPause(false);
 	party.onUpdate();
+	yield ::BBTest.waitFrames(1);
 	::BBTest.assert(!::World.State.isPaused(), "hidden intercepting party must not auto-pause");
 	::BBTest.assert(!party.m.RF_IsLookoutAlerted, "hidden party must not be marked alerted");
 
@@ -261,6 +310,7 @@ local function refreshVisibility( _party )
 
 	::World.State.setPause(false);
 	party.onUpdate();
+	yield ::BBTest.waitFrames(1);
 	::BBTest.assert(::World.State.isPaused(), "visible intercepting party must auto-pause");
 	::BBTest.assert(party.m.RF_IsLookoutAlerted, "visible intercepting party should be marked alerted");
 
@@ -287,16 +337,19 @@ local function refreshVisibility( _party )
 	::BBTest.assert(!party.isHiddenToPlayer(), "party visible initially");
 
 	// Initial pause
+	::World.State.getWorldScreen().show();
 	party.m.RF_IsLookoutAlerted = false;
 	party.m.RF_LookoutPauseCooldownUntil = 0.0;
 	::World.State.setPause(false);
 	party.onUpdate();
+	yield ::BBTest.waitFrames(1);
 	::BBTest.assert(::World.State.isPaused(), "initial visible targeting pauses");
 
 	// Still continuously visible past 10s cooldown -> must NOT re-pause because alerted flag did not reset
 	party.m.RF_LookoutPauseCooldownUntil = ::Time.getVirtualTimeF() - 1.0;
 	::World.State.setPause(false);
 	party.onUpdate();
+	yield ::BBTest.waitFrames(1);
 	::BBTest.assert(!::World.State.isPaused(), "continuously visible party must not re-pause even after cooldown");
 
 	// Party goes out of sight -> alerted flag resets
@@ -316,6 +369,7 @@ local function refreshVisibility( _party )
 	party.m.RF_LookoutPauseCooldownUntil = ::Time.getVirtualTimeF() + 5.0;
 	::World.State.setPause(false);
 	party.onUpdate();
+	yield ::BBTest.waitFrames(1);
 	::BBTest.assert(!::World.State.isPaused(), "must not re-pause while within 10s cooldown");
 	::BBTest.assert(!party.m.RF_IsLookoutAlerted, "must not mark alerted while blocked by cooldown");
 
@@ -323,6 +377,7 @@ local function refreshVisibility( _party )
 	party.m.RF_LookoutPauseCooldownUntil = ::Time.getVirtualTimeF() - 0.1;
 	::World.State.setPause(false);
 	party.onUpdate();
+	yield ::BBTest.waitFrames(1);
 	::BBTest.assert(::World.State.isPaused(), "must pause again after leaving sight and waiting out 10s cooldown");
 	::BBTest.assert(party.m.RF_IsLookoutAlerted, "should be alerted again after re-pausing");
 
@@ -350,6 +405,7 @@ local function refreshVisibility( _party )
 	// Guard 1: Without Lookout hired
 	::World.State.setPause(false);
 	party.onUpdate();
+	yield ::BBTest.waitFrames(1);
 	::BBTest.assert(!::World.State.isPaused(), "must not pause without Lookout follower");
 
 	// Hire Lookout for remaining guard checks
@@ -359,6 +415,7 @@ local function refreshVisibility( _party )
 	::World.State.m.AutoAttack = ::WeakTableRef(party);
 	::World.State.setPause(false);
 	party.onUpdate();
+	yield ::BBTest.waitFrames(1);
 	::BBTest.assert(!::World.State.isPaused(), "must not pause for party player clicked to AutoAttack");
 	::World.State.m.AutoAttack = null;
 
@@ -366,6 +423,7 @@ local function refreshVisibility( _party )
 	::World.State.setPause(false);
 	::World.State.m.IsGameAutoPaused = true;
 	party.onUpdate();
+	yield ::BBTest.waitFrames(1);
 	::BBTest.assert(!::World.State.m.IsGamePaused, "must not set manual pause while IsGameAutoPaused is true");
 	::BBTest.assert(!party.m.RF_IsLookoutAlerted, "must not mark alerted while IsGameAutoPaused is true");
 	::World.State.m.IsGameAutoPaused = false;
@@ -394,11 +452,14 @@ local function refreshVisibility( _party )
 	::BBTest.assert(!party.isHiddenToPlayer(), "party is visible");
 
 	// Start running at Fast speed so we verify previous speed is restored after slow motion
+	::World.State.getWorldScreen().show();
 	::World.State.setFastTime();
 	::BBTest.assert(!::World.State.isPaused(), "game running at Fast speed");
 	::BBTest.assertNear(::Const.World.SpeedSettings.FastMult, ::World.getSpeedMult(), 0.01, "Fast speed active before alert");
 
-	party.onUpdate();
+	// Wait for the real background thread (onProcessInThread -> party.onUpdate -> world_state.onUpdate) to trigger slow motion
+	yield ::BBTest.waitUntil(@() ::World.State.RF_isLookoutSlowMotionActive(), 3000, "Lookout should trigger slow motion via real world update loop");
+	yield ::BBTest.waitFrames(3);
 
 	local expectedSlow = ::Const.World.SpeedSettings.NormalMult * 0.25;
 	::BBTest.assert(!::World.State.isPaused(), "Slow Motion mode must not pause the game");
@@ -406,22 +467,46 @@ local function refreshVisibility( _party )
 	::BBTest.assertNear(expectedSlow, ::World.getSpeedMult(), 0.01, "world speed immediately slowed to quarter speed");
 	::BBTest.assertNear(::Const.World.SpeedSettings.FastMult, ::World.State.getLastWorldSpeedMult(), 0.01, "LastWorldSpeedMult preserved");
 
+	// Verify UI: slow-motion warning message shown and centered
+	yield ::BBTest.evalJS(readTopbarPauseUIExpr());
+	local ui = ::BBTest.LastJSResult;
+	::BBTest.assert(ui != null, "topbar UI query returned result during slow motion");
+	::BBTest.assert(ui.visible, "header message should be visible during slow motion");
+	::BBTest.assert(ui.subVisible, "subheader message should be visible during slow motion");
+	::BBTest.assertEq("ENEMY APPROACHING", ui.header, "slow motion header should say ENEMY APPROACHING");
+	::BBTest.assertEq("Slowing Down (Press Spacebar to Pause)", ui.subheader, "slow motion subheader should warn about slowing down and Spacebar to pause");
+	::BBTest.assert(ui.headerCenterOffset >= 0 && ui.headerCenterOffset < 10.0, format("slow motion header should be centered (offset=%.1f)", ui.headerCenterOffset));
+	::BBTest.assert(ui.subCenterOffset >= 0 && ui.subCenterOffset < 10.0, format("slow motion subheader should be centered (offset=%.1f)", ui.subCenterOffset));
+
 	// Wait partway through the 1s slow-motion window and verify speed stays at quarter speed across frames
 	yield ::BBTest.waitMs(200);
 	::BBTest.assert(::World.State.RF_isLookoutSlowMotionActive(), "slow motion still active at 200ms");
 	::BBTest.assertNear(expectedSlow, ::World.getSpeedMult(), 0.01, "world speed remains quarter speed during slow motion");
 
-	// Wait past 1s and verify slow motion ends and restores FastMult
+	// Wait past 1s and verify slow motion ends, hides message, and restores FastMult
 	yield ::BBTest.waitMs(1000);
+	yield ::BBTest.waitFrames(3);
 	::BBTest.assert(!::World.State.RF_isLookoutSlowMotionActive(), "slow motion should expire after 1 second");
 	::BBTest.assertNear(::Const.World.SpeedSettings.FastMult, ::World.getSpeedMult(), 0.01, "Fast speed restored after slow motion expires");
+
+	yield ::BBTest.evalJS(readTopbarPauseUIExpr());
+	ui = ::BBTest.LastJSResult;
+	::BBTest.assert(!ui.visible, "header message should hide after slow motion expires");
+	::BBTest.assert(!ui.subVisible, "subheader message should hide after slow motion expires");
 
 	// Manual pause during slow motion cancels slow motion without corrupting LastWorldSpeedMult
 	::World.State.RF_triggerLookoutSlowMotion(1.0);
 	::BBTest.assert(::World.State.RF_isLookoutSlowMotionActive(), "slow motion re-triggered");
 	::World.State.setPause(true);
+	yield ::BBTest.waitFrames(3);
 	::BBTest.assert(!::World.State.RF_isLookoutSlowMotionActive(), "manual pause cancels slow motion");
 	::BBTest.assertNear(::Const.World.SpeedSettings.FastMult, ::World.State.getLastWorldSpeedMult(), 0.01, "manual pause during slow motion preserves FastMult");
+
+	yield ::BBTest.evalJS(readTopbarPauseUIExpr());
+	ui = ::BBTest.LastJSResult;
+	::BBTest.assert(ui.visible && ui.header == "PAUSED" && ui.subheader == "(Press Spacebar)", "manual pause during slow motion shows normal PAUSED message");
+	::BBTest.assert(ui.pauseActive, "topbar Pause button highlighted after manual pause during slow motion");
+
 	::World.State.setPause(false);
 	::BBTest.assertNear(::Const.World.SpeedSettings.FastMult, ::World.getSpeedMult(), 0.01, "unpausing resumes at FastMult");
 
@@ -448,6 +533,7 @@ local function refreshVisibility( _party )
 
 	::World.State.setNormalTime();
 	party.onUpdate();
+	yield ::BBTest.waitFrames(1);
 
 	::BBTest.assert(!::World.State.isPaused(), "Disabled mode must not pause");
 	::BBTest.assert(!::World.State.RF_isLookoutSlowMotionActive(), "Disabled mode must not trigger slow motion");

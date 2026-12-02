@@ -47,20 +47,7 @@
 
 		if (!::World.State.isPaused())
 		{
-			if (mode == "Pause")
-			{
-				::World.State.setPause(true);
-				::World.State.playEnemyDiscoveredSound();
-				if (("TopbarDayTimeModule" in ::World) && ::World.TopbarDayTimeModule != null)
-				{
-					::World.TopbarDayTimeModule.showMessage("ENEMY APPROACHING", "(Press Spacebar)");
-				}
-			}
-			else if (mode == "Slow Motion")
-			{
-				::World.State.RF_triggerLookoutSlowMotion(1.0);
-				::World.State.playEnemyDiscoveredSound();
-			}
+			::World.State.RF_queueLookoutAlert(mode);
 		}
 	}}.onUpdate;
 });

@@ -2,7 +2,7 @@
 	q.create = @(__original) { function create()
 	{
 		__original();
-		this.m.RF_BaseEffects.push("Prevents your formation from being scattered when ambushed");
-		this.m.RF_BaseEffects.push("Pauses or Slows down time when a visible enemy party targets your company (depends on mod settings)");
+		this.m.Effects.push("Prevents your formation from being scattered when ambushed");
+		this.m.Effects.push("Pauses or Slows down time when a visible enemy party targets your company (depends on mod settings)");
 	}}.create;
 });
