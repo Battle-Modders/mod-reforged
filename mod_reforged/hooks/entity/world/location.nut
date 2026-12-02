@@ -1,4 +1,5 @@
 ::Reforged.HooksMod.hook("scripts/entity/world/location", function(q) {
+	// Tracks the last DefenderSpawnList used to generate troops so createDefenders() can detect if a contract/event swapped it
 	q.m.RF_LastDefenderSpawnList <- null;
 
 	q.setBanner = @(__original) { function setBanner( _banner )
@@ -17,6 +18,7 @@
 	{
 		__original(_in);
 		this.adjustBannerOffset();	// onAfterInit is called before deserialization, so we need this adjustment to catch all deserialized locations too
+		// Seed last spawn list on load so a subsequent swap (e.g. by a contract) is detected by createDefenders()
 		this.m.RF_LastDefenderSpawnList = this.m.DefenderSpawnList;
 	}}.onDeserialize;
 
@@ -33,6 +35,8 @@
 		__original();
 		this.m.RF_LastDefenderSpawnList = this.m.DefenderSpawnList;
 
+		// Only reset garrison scouting when existing defenders are replaced (not on initial lazy spawn).
+		// Keep garrison intel if the player is watching nearby unless the spawn list itself was changed (e.g. by a contract).
 		if (hadTroops && (!this.RF_isPlayerNearby() || spawnListChanged))
 		{
 			this.RF_resetGarrisonScouting();
@@ -43,6 +47,7 @@
 	{
 		local oldFaction = this.getFaction();
 		__original(_f);
+		// A faction change invalidates both faction and garrison scouting
 		if (_f != oldFaction)
 		{
 			this.RF_resetScouting();
@@ -58,6 +63,7 @@
 	q.onCombatWon = @(__original) { function onCombatWon()
 	{
 		__original();
+		// If surviving defenders despawn after combat, next engagement will spawn fresh ones
 		if (this.m.IsDespawningDefenders)
 		{
 			this.RF_resetGarrisonScouting();
@@ -109,6 +115,8 @@
 				});
 			}
 
+			// Replace vanilla's "Unknown garrison" entry in-place to preserve tooltip ordering;
+			// fall back to appending if another hook removed or altered it
 			local replaced = false;
 			foreach (i, entry in ret)
 			{
@@ -176,12 +184,14 @@
 		}
 	}}.adjustBannerOffset;
 
+	// Mirrors vanilla's fortification check used in location tooltips and combat dialogs
 	q.RF_hasFortifications <- { function RF_hasFortifications()
 	{
 		local loc = this.getCombatLocation();
 		return loc.Template[0] != null && loc.Fortification != 0 && !loc.ForceLineBattle;
 	}}.RF_hasFortifications;
 
+	// Ensures defenders are populated before reading m.Troops, mirroring vanilla's lazy-spawn and 10-day refresh rule
 	q.RF_ensureDefenders <- { function RF_ensureDefenders()
 	{
 		if (this.m.IsSpawningDefenders && this.m.DefenderSpawnList != null && this.m.Resources != 0)
@@ -193,6 +203,7 @@
 		}
 	}}.RF_ensureDefenders;
 
+	// Only hostile, discovered, attackable locations that hide their defenders and have (or can spawn) troops can be scouted
 	q.RF_isScoutable <- { function RF_isScoutable()
 	{
 		if (!this.isAlive() || !this.isDiscovered() || !this.isAttackable() || this.getFaction() == 0 || this.isAlliedWithPlayer() || this.isShowingDefenders())
@@ -209,6 +220,7 @@
 		return this.getTile().getDistanceTo(::World.State.getPlayer().getTile()) <= ::Reforged.Config.Scouting.MaxTileDistance;
 	}}.RF_isPlayerNearby;
 
+	// Scouting state is stored in entity flags so it automatically serializes with the location in savegames
 	q.RF_getScoutingScoreFaction <- { function RF_getScoutingScoreFaction()
 	{
 		return this.getFlags().getAsFloat("RF_ScoutingScoreFaction");
@@ -219,6 +231,7 @@
 		return this.getFlags().getAsFloat("RF_ScoutingScoreGarrison");
 	}}.RF_getScoutingScoreGarrison;
 
+	// Separate boolean flag is needed because once the faction reaches 100%, it stays revealed while decaying until faction score hits 0%
 	q.RF_isScoutingFactionRevealed <- { function RF_isScoutingFactionRevealed()
 	{
 		return this.getFlags().get("RF_ScoutingFactionRevealed") == true || this.RF_getScoutingScoreFaction() >= 100.0;
@@ -237,6 +250,8 @@
 		flags.remove("RF_ScoutingFactionRevealed");
 	}}.RF_resetScouting;
 
+	// Advances two-stage scouting (faction -> garrison) while camping nearby, pauses while nearby without camping,
+	// and linearly decays progress in reverse order (garrison -> faction) while away or no longer scoutable.
 	q.RF_updateScouting <- { function RF_updateScouting( _dtSeconds, _isCamping, _speedMult )
 	{
 		if (_dtSeconds <= 0.0)
@@ -249,11 +264,13 @@
 
 		if (this.RF_isScoutable() && this.RF_isPlayerNearby())
 		{
+			// Standing nearby without camping holds current progress without advancing or decaying
 			if (!_isCamping)
 				return;
 
 			local remaining = _dtSeconds * _speedMult;
 
+			// Stage 1: linear faction scouting (0 -> 100%); any leftover time carries over into stage 2
 			if (factionScore < 100.0)
 			{
 				local duration = cfg.FactionDurationSeconds.tofloat();
@@ -272,6 +289,8 @@
 				flags.set("RF_ScoutingScoreFaction", factionScore);
 			}
 
+			// Stage 2: logarithmic garrison scouting (fast early reveals, diminishing returns for the last unit types).
+			// Invert S(u) = 100 * ln(1 + k*u) / ln(1 + k) to recover normalized time u, advance u, then re-evaluate S(uNew).
 			if (factionScore >= 100.0 && garrisonScore < 100.0 && remaining > 0.0)
 			{
 				flags.set("RF_ScoutingFactionRevealed", true);
@@ -292,6 +311,8 @@
 			return;
 		}
 
+		// Away from location: linearly decay garrison first, then carry leftover time into faction decay.
+		// Faction stays revealed until factionScore actually reaches 0.
 		local remaining = _dtSeconds;
 
 		if (garrisonScore > 0.0)
@@ -376,6 +397,7 @@
 				return _a.VanillaIndex <=> _b.VanillaIndex;
 			});
 
+			// Take the top numRevealed groups, then restore vanilla display order for presentation
 			local revealed = groups.slice(0, numRevealed);
 			revealed.sort(@(_a, _b) _a.VanillaIndex <=> _b.VanillaIndex);
 
@@ -398,6 +420,8 @@
 		};
 	}}.RF_getScoutedTroops;
 
+	// Formats the summary line for unrevealed defenders of a faction-revealed location.
+	// _useHTML switches between MSU tooltip BBCode (location tooltip) and raw HTML (WorldCombatDialog).
 	q.RF_getUnknownGarrisonText <- { function RF_getUnknownGarrisonText( _faction, _numRevealed, _unrevealedUnitCount, _useHTML = false )
 	{
 		local colorNeg = _useHTML
@@ -407,6 +431,8 @@
 		if (_numRevealed == 0)
 			return colorNeg("Unknown garrison") + " of " + _faction.RF_getScoutingName();
 
+		// Factions with a unit noun (e.g. "Bandit"/"Bandits") read "An unknown Bandit";
+		// named factions without one (e.g. noble houses) fall back to "An unknown unit of <FactionName>".
 		local singular = _faction.RF_getScoutingNameSingular();
 		if (_unrevealedUnitCount <= 1)
 		{

@@ -7,12 +7,14 @@
 
 	q.onHide = @(__original) { function onHide()
 	{
+		// Clear overlay bars when leaving the world map (e.g. entering tactical combat or main menu)
 		::Reforged.ScoutingOverlay.clear();
 		__original();
 	}}.onHide;
 
 	q.onFinish = @(__original) { function onFinish()
 	{
+		// Reset cached overlay state when tearing down the campaign world
 		::Reforged.ScoutingOverlay.reset();
 		__original();
 	}}.onFinish;
@@ -68,6 +70,7 @@
 
 	q.showCombatDialog = @(__original) { function showCombatDialog( _isPlayerInitiated = true, _isCombatantsVisible = true, _allowFormationPicking = true, _properties = null, _pos = null )
 	{
+		// Mirror vanilla's condition for listing combatants; skip scripted combats (_properties != null) and blind ambushes
 		local listEntities = _isCombatantsVisible && (_isPlayerInitiated || ::World.Assets.getOrigin().getID() == "scenario.rangers" || (::Const.World.TerrainTypeLineBattle[this.m.Player.getTile().Type] && ::World.getTime().IsDaytime));
 		if (_properties != null || !listEntities)
 			return __original(_isPlayerInitiated, _isCombatantsVisible, _allowFormationPicking, _properties, _pos);
@@ -77,6 +80,9 @@
 		if (scoutedData == null || scoutedData.Entities.len() == 0)
 			return __original(_isPlayerInitiated, _isCombatantsVisible, _allowFormationPicking, _properties, _pos);
 
+		// Temporarily wrap CombatDialog.show so vanilla showCombatDialog still handles all setup (pausing, image,
+		// disengage rules, MenuStack), while substituting our scouted entities/banners and clearing vanilla's
+		// "no idea what you are up against" fallback text. Always restore origShow even if __original throws.
 		local dialog = this.m.CombatDialog;
 		local origShow = dialog.show;
 		local err = null;
@@ -109,6 +115,7 @@
 
 		local isValidCombatParty = @(_p) _p.isAlive() && !_p.isPlayerControlled() && _p.isAttackable() && _p.getFaction() != 0 && _p.getVisibilityMult() != 0.0;
 
+		// Mirror vanilla's combat-party gathering: unique locations fight alone, and joining an ongoing combat doubles the pull radius
 		local isAtUniqueLocation = false;
 		foreach (party in parties)
 		{

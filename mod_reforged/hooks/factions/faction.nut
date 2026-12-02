@@ -57,12 +57,15 @@
 		return ret;
 	}}.RF_getTooltip;
 
+	// Scouting display helpers: look up per-FactionType overrides in Config.Scouting.FactionInfo,
+	// falling back to the faction's own name (or null for singular / generic icon) for unlisted faction types.
 	q.RF_getScoutingName <- { function RF_getScoutingName()
 	{
 		local info = this.getType() in ::Reforged.Config.Scouting.FactionInfo ? ::Reforged.Config.Scouting.FactionInfo[this.getType()] : null;
 		return info != null && "Name" in info ? info.Name : this.getName();
 	}}.RF_getScoutingName;
 
+	// Returns null when the faction has no unit-noun form (e.g. NobleHouse), signaling callers to use "unit(s) of <Name>"
 	q.RF_getScoutingNameSingular <- { function RF_getScoutingNameSingular()
 	{
 		local info = this.getType() in ::Reforged.Config.Scouting.FactionInfo ? ::Reforged.Config.Scouting.FactionInfo[this.getType()] : null;

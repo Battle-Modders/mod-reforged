@@ -19,6 +19,7 @@ WorldScreen.prototype.destroyDIV = function()
 	Reforged.Hooks.WorldScreen_destroyDIV.call(this);
 };
 
+// Invoked from Squirrel (::Reforged.ScoutingOverlay) via JSHandle.asyncCall
 WorldScreen.prototype.RF_setScoutingBars = function( _bars )
 {
 	if (this.mRF_ScoutingOverlay !== null && this.mRF_ScoutingOverlay !== undefined)
