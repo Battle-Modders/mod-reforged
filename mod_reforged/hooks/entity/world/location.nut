@@ -357,7 +357,7 @@
 		}
 	}}.RF_updateScouting;
 
-	q.RF_getScoutedTroopComposition <- { function RF_getScoutedTroopComposition()
+	q.RF_getScoutedTroopData <- { function RF_getScoutedTroopData()
 	{
 		local champions = [];
 		local entityTypes = array(::Const.EntityType.len(), 0);
@@ -385,6 +385,8 @@
 				VanillaIndex = groups.len(),
 				Count = 1,
 				IsChampion = true,
+				ID = c.ID,
+				Troop = c,
 				Entry = {
 					id = 20,
 					type = "text",
@@ -414,6 +416,8 @@
 				VanillaIndex = groups.len(),
 				Count = count,
 				IsChampion = false,
+				ID = i,
+				Troop = null,
 				Entry = {
 					id = 20,
 					type = "text",
@@ -433,7 +437,7 @@
 		if (totalTypes == 0)
 		{
 			return {
-				Entries = [],
+				RevealedGroups = [],
 				NumRevealed = 0,
 				TotalTypes = 0,
 				UnrevealedUnitCount = 0
@@ -447,7 +451,7 @@
 		if (numRevealed == 0)
 		{
 			return {
-				Entries = [],
+				RevealedGroups = [],
 				NumRevealed = 0,
 				TotalTypes = totalTypes,
 				UnrevealedUnitCount = totalUnitCount
@@ -475,28 +479,99 @@
 		revealed.sort(@(_a, _b) _a.VanillaIndex <=> _b.VanillaIndex);
 
 		return {
-			Entries = revealed.map(@(_g) _g.Entry),
+			RevealedGroups = revealed,
 			NumRevealed = numRevealed,
 			TotalTypes = totalTypes,
 			UnrevealedUnitCount = totalUnitCount - revealedUnitCount
 		};
+	}}.RF_getScoutedTroopData;
+
+	q.RF_getScoutedTroopComposition <- { function RF_getScoutedTroopComposition()
+	{
+		local data = this.RF_getScoutedTroopData();
+		return {
+			Entries = data.RevealedGroups.map(@(_g) _g.Entry),
+			NumRevealed = data.NumRevealed,
+			TotalTypes = data.TotalTypes,
+			UnrevealedUnitCount = data.UnrevealedUnitCount
+		};
 	}}.RF_getScoutedTroopComposition;
 
-	q.RF_getUnknownUnitsText <- { function RF_getUnknownUnitsText( _faction, _unrevealedUnitCount )
+	q.RF_getCombatDialogScoutingData <- { function RF_getCombatDialogScoutingData()
 	{
+		local faction = ::World.FactionManager.getFaction(this.getFaction());
+		if (!this.RF_isScoutingFactionRevealed() || faction == null)
+		{
+			return {
+				IsFactionRevealed = false,
+				ShowFortifications = false,
+				RevealedChampions = [],
+				RevealedEntityCounts = {},
+				UnknownEntry = null
+			};
+		}
+
+		local data = this.RF_getScoutedTroopData();
+		local revealedChampions = [];
+		local revealedEntityCounts = {};
+		foreach (g in data.RevealedGroups)
+		{
+			if (g.IsChampion)
+			{
+				revealedChampions.push(g.Troop);
+			}
+			else
+			{
+				revealedEntityCounts[g.ID] <- g.Count;
+			}
+		}
+
+		local unknownEntry = null;
+		if (data.NumRevealed == 0)
+		{
+			unknownEntry = {
+				Name = format("<span style=\"color:%s\">Unknown garrison</span> of %s", ::Const.UI.Color.NegativeValue, faction.RF_getScoutingName()),
+				Icon = faction.RF_getScoutingIconName(),
+				Overlay = null
+			};
+		}
+		else if (data.NumRevealed < data.TotalTypes)
+		{
+			unknownEntry = {
+				Name = this.RF_getUnknownUnitsText(faction, data.UnrevealedUnitCount, true),
+				Icon = faction.RF_getScoutingIconName(),
+				Overlay = null
+			};
+		}
+
+		return {
+			IsFactionRevealed = true,
+			ShowFortifications = data.NumRevealed >= 1,
+			RevealedChampions = revealedChampions,
+			RevealedEntityCounts = revealedEntityCounts,
+			UnknownEntry = unknownEntry
+		};
+	}}.RF_getCombatDialogScoutingData;
+
+	q.RF_getUnknownUnitsText <- { function RF_getUnknownUnitsText( _faction, _unrevealedUnitCount, _useHTML = false )
+	{
+		local colorNeg = _useHTML
+			? @(_s) format("<span style=\"color:%s\">%s</span>", ::Const.UI.Color.NegativeValue, _s)
+			: @(_s) ::MSU.Text.colorNegative(_s);
+
 		local singular = _faction.RF_getScoutingNameSingular();
 		if (_unrevealedUnitCount <= 1)
 		{
 			if (singular != null)
-				return ::MSU.Text.colorNegative("An unknown") + " " + singular;
+				return colorNeg("An unknown") + " " + singular;
 
-			return ::MSU.Text.colorNegative("An unknown unit") + " of " + _faction.RF_getScoutingName();
+			return colorNeg("An unknown unit") + " of " + _faction.RF_getScoutingName();
 		}
 
 		local num = ::Const.Strings.EngageEnemyNumbers[::Math.max(0, ::Math.floor(::Math.minf(1.0, _unrevealedUnitCount / 14.0) * (::Const.Strings.EngageEnemyNumbers.len() - 1)))];
 		if (singular != null)
-			return ::MSU.Text.colorNegative(num + " unknown") + " " + _faction.RF_getScoutingName();
+			return colorNeg(num + " unknown") + " " + _faction.RF_getScoutingName();
 
-		return ::MSU.Text.colorNegative(num + " unknown units") + " of " + _faction.RF_getScoutingName();
+		return colorNeg(num + " unknown units") + " of " + _faction.RF_getScoutingName();
 	}}.RF_getUnknownUnitsText;
 });

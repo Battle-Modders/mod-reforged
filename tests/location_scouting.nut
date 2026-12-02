@@ -41,6 +41,14 @@ local function getGarrisonTextEntries( _tooltip )
 	return ret;
 }
 
+local function addTestTroop( _loc, _def )
+{
+	local t = ::Const.World.Common.addTroop(_loc, { Type = _def }, false);
+	t.Variant = 0;
+	t.Name = "";
+	return t;
+}
+
 local function spawnTestLocation( _script, _tile, _factionType )
 {
 	local loc = ::World.spawnLocation(_script, _tile.Coords);
@@ -255,12 +263,12 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		loc.m.IsSpawningDefenders = false;
 		loc.m.Troops = [];
 		for (local i = 0; i < 6; i++)
-			::Const.World.Common.addTroop(loc, { Type = ::Const.World.Spawn.Troops.OrcWarrior }, false);
+			addTestTroop(loc, ::Const.World.Spawn.Troops.OrcWarrior);
 		for (local i = 0; i < 4; i++)
-			::Const.World.Common.addTroop(loc, { Type = ::Const.World.Spawn.Troops.OrcBerserker }, false);
+			addTestTroop(loc, ::Const.World.Spawn.Troops.OrcBerserker);
 		for (local i = 0; i < 2; i++)
-			::Const.World.Common.addTroop(loc, { Type = ::Const.World.Spawn.Troops.OrcYoung }, false);
-		local champ = ::Const.World.Common.addTroop(loc, { Type = ::Const.World.Spawn.Troops.OrcWarlord }, false);
+			addTestTroop(loc, ::Const.World.Spawn.Troops.OrcYoung);
+		local champ = addTestTroop(loc, ::Const.World.Spawn.Troops.OrcWarlord);
 		champ.Variant = 1;
 		champ.Name = "Grimjaw the Champion";
 
@@ -520,3 +528,158 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 	if (err != null)
 		throw err;
 }, { Phase = ::BBTest.Phase.World });
+
+::BBTest.add("location scouting: combat dialog reflects scouting progress and caps rows safely", function() {
+	local player = ::World.State.getPlayer();
+	local oldPlayerPos = player.getPos();
+	local nearTile = findTileAtDistance(player.getTile(), 1, 2);
+	local devSetting = ::Reforged.Mod.ModSettings.getSetting("Dev_SpawnsInfo");
+	local oldDev = devSetting.getValue();
+	devSetting.set(false);
+
+	local loc = spawnTestLocation("scripts/entity/world/locations/orc_ruins_location", nearTile, ::Const.FactionType.Orcs);
+	loc.setBanner("banner_orcs_01");
+
+	local dialog = ::World.State.m.CombatDialog;
+	local origShow = dialog.show;
+	local captured = null;
+
+	// Helper to invoke showCombatDialog while capturing the arguments sent to CombatDialog.show without opening UI
+	local function captureCombatDialog( _isPlayerInitiated = true, _isCombatantsVisible = true )
+	{
+		captured = null;
+		dialog.show = function( _entities, _allyBanners, _enemyBanners, _allowDisengage, _allowFormationPicking, _text, _image, _disengageText = "Cancel" )
+		{
+			captured = {
+				Entities = _entities,
+				AllyBanners = _allyBanners,
+				EnemyBanners = _enemyBanners,
+				Text = _text
+			};
+		};
+		local callErr = null;
+		try
+		{
+			::World.State.showCombatDialog(_isPlayerInitiated, _isCombatantsVisible, true, null, loc.getPos());
+		}
+		catch (_e)
+		{
+			callErr = _e;
+		}
+		dialog.show = origShow;
+		// Clean up the MenuStack / pause state pushed by showCombatDialog
+		if (::World.State.m.MenuStack.hasBacksteps())
+		{
+			::World.State.m.MenuStack.pop(true);
+		}
+		if (callErr != null)
+			throw callErr;
+	}
+
+	local err = null;
+	try
+	{
+		player.setPos(loc.getPos());
+
+		// 4-group garrison (6 Warriors, 4 Berserkers, 2 Young, 1 Champion)
+		loc.m.IsSpawningDefenders = false;
+		loc.m.Troops = [];
+		for (local i = 0; i < 6; i++)
+			addTestTroop(loc, ::Const.World.Spawn.Troops.OrcWarrior);
+		for (local i = 0; i < 4; i++)
+			addTestTroop(loc, ::Const.World.Spawn.Troops.OrcBerserker);
+		for (local i = 0; i < 2; i++)
+			addTestTroop(loc, ::Const.World.Spawn.Troops.OrcYoung);
+		local champ = addTestTroop(loc, ::Const.World.Spawn.Troops.OrcWarlord);
+		champ.Variant = 1;
+		champ.Name = "Grimjaw the Champion";
+
+		local negColor = ::Const.UI.Color.NegativeValue;
+
+		// 1. Unscouted: vanilla empty entities + warning text
+		captureCombatDialog(true, true);
+		::BBTest.assert(captured != null, "dialog.show should have been called");
+		::BBTest.assertEq(0, captured.Entities.len(), "unscouted hidden location should show 0 entities");
+		::BBTest.assert(captured.Text.len() > 0, "unscouted hidden location should show vanilla unknown text");
+
+		// 2. Faction revealed (100% faction, 0% garrison): red Unknown garrison of Orcs + banner, no fortifications
+		loc.getFlags().set("RF_ScoutingScoreFaction", 100.0);
+		loc.getFlags().set("RF_ScoutingFactionRevealed", true);
+		loc.getFlags().set("RF_ScoutingScoreGarrison", 0.0);
+		captureCombatDialog(true, true);
+		::BBTest.assertEq(1, captured.Entities.len());
+		::BBTest.assertEq(format("<span style=\"color:%s\">Unknown garrison</span> of Orcs", negColor), captured.Entities[0].Name);
+		::BBTest.assertEq("orc_02_orientation", captured.Entities[0].Icon);
+		::BBTest.assertEq("", captured.Text);
+		::BBTest.assert(captured.AllyBanners.len() >= 1, "ally banner should be shown");
+		::BBTest.assert(captured.EnemyBanners.find("banner_orcs_01") != null, "enemy banner should be shown once faction is revealed");
+
+		// 3. 25% garrison: Fortifications + Orc Warriors + "Many unknown" Orcs (7 remaining)
+		loc.getFlags().set("RF_ScoutingScoreGarrison", 25.0);
+		captureCombatDialog(true, true);
+		::BBTest.assertEq(3, captured.Entities.len());
+		::BBTest.assertEq("Fortifications", captured.Entities[0].Name);
+		::BBTest.assert(captured.Entities[1].Name.find("Orc Warriors") != null);
+		::BBTest.assertEq(format("<span style=\"color:%s\">Many unknown</span> Orcs", negColor), captured.Entities[2].Name);
+		::BBTest.assertEq("orc_02_orientation", captured.Entities[2].Icon);
+
+		// 4. 50% garrison: Fortifications + Berserkers + Warriors (vanilla order) + "A few unknown" Orcs (3 remaining)
+		loc.getFlags().set("RF_ScoutingScoreGarrison", 50.0);
+		captureCombatDialog(true, true);
+		::BBTest.assertEq(4, captured.Entities.len());
+		::BBTest.assertEq("Fortifications", captured.Entities[0].Name);
+		::BBTest.assert(captured.Entities[1].Name.find("Orc Berserkers") != null);
+		::BBTest.assert(captured.Entities[2].Name.find("Orc Warriors") != null);
+		::BBTest.assertEq(format("<span style=\"color:%s\">A few unknown</span> Orcs", negColor), captured.Entities[3].Name);
+
+		// 5. 100% garrison: Fortifications + Champion (with miniboss overlay) + Young + Berserkers + Warriors, no unknown row
+		loc.getFlags().set("RF_ScoutingScoreGarrison", 100.0);
+		captureCombatDialog(true, true);
+		::BBTest.assertEq(5, captured.Entities.len());
+		::BBTest.assertEq("Fortifications", captured.Entities[0].Name);
+		::BBTest.assertEq("Grimjaw the Champion", captured.Entities[1].Name);
+		::BBTest.assertEq("icons/miniboss.png", captured.Entities[1].Overlay);
+		::BBTest.assert(captured.Entities[2].Name.find("Orc Young") != null);
+		::BBTest.assert(captured.Entities[3].Name.find("Orc Berserkers") != null);
+		::BBTest.assert(captured.Entities[4].Name.find("Orc Warriors") != null);
+
+		// 6. Combatants not visible (e.g. night/ambush): respects _isCombatantsVisible = false
+		captureCombatDialog(false, false);
+		::BBTest.assertEq(0, captured.Entities.len(), "should still hide enemies when _isCombatantsVisible is false");
+
+		// 7. 7-row cap safety: 8 distinct types at 88% (7 revealed + 1 unrevealed + fortifications) keeps unknown row at index 6
+		loc.m.Troops = [];
+		local troopDefs = [
+			::Const.World.Spawn.Troops.OrcWarrior,
+			::Const.World.Spawn.Troops.OrcBerserker,
+			::Const.World.Spawn.Troops.OrcYoung,
+			::Const.World.Spawn.Troops.OrcWarlord,
+			::Const.World.Spawn.Troops.GoblinSkirmisher,
+			::Const.World.Spawn.Troops.GoblinAmbusher,
+			::Const.World.Spawn.Troops.GoblinShaman,
+			::Const.World.Spawn.Troops.GoblinOverseer
+		];
+		foreach (idx, def in troopDefs)
+		{
+			local count = 8 - idx; // 8, 7, 6, 5, 4, 3, 2, 1
+			for (local k = 0; k < count; k++)
+				addTestTroop(loc, def);
+		}
+		loc.getFlags().set("RF_ScoutingScoreGarrison", 88.0); // floor(8 * 0.88) = 7 revealed, 1 unrevealed
+		captureCombatDialog(true, true);
+		::BBTest.assertEq(7, captured.Entities.len(), "should cap to 7 rows when unknown entry is present");
+		::BBTest.assertEq(format("<span style=\"color:%s\">An unknown</span> Orc", negColor), captured.Entities[6].Name, "unknown row must remain visible as last row");
+	}
+	catch (_e)
+	{
+		err = _e;
+	}
+
+	dialog.show = origShow;
+	player.setPos(oldPlayerPos);
+	devSetting.set(oldDev);
+	loc.die();
+	if (err != null)
+		throw err;
+}, { Phase = ::BBTest.Phase.World });
+
