@@ -131,4 +131,17 @@
 
 		return "today";
 	}
+
+	function getEngageEnemyNumber( _count )
+	{
+		return ::Const.Strings.EngageEnemyNumbers[::Math.max(0, ::Math.floor(::Math.minf(1.0, _count / 14.0) * (::Const.Strings.EngageEnemyNumbers.len() - 1)))];
+	}
+
+	function getEntityCountText( _entityType, _count )
+	{
+		if (_count == 1)
+			return ::Const.Strings.getArticleCapitalized(::Const.Strings.EntityName[_entityType]) + ::removeFromBeginningOfText("The ", ::Const.Strings.EntityName[_entityType]);
+
+		return this.getEngageEnemyNumber(_count) + " " + ::Const.Strings.EntityNamePlural[_entityType];
+	}
 }

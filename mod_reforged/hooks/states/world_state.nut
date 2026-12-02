@@ -89,17 +89,13 @@
 		if (parties.len() <= 1)
 			return null;
 
+		local isValidCombatParty = @(_p) _p.isAlive() && !_p.isPlayerControlled() && _p.isAttackable() && _p.getFaction() != 0 && _p.getVisibilityMult() != 0.0;
+
 		local isAtUniqueLocation = false;
-		local hasScoutedHiddenLocation = false;
 		foreach (party in parties)
 		{
-			if (!party.isAlive() || party.isPlayerControlled())
+			if (!isValidCombatParty(party))
 				continue;
-			if (!party.isAttackable() || party.getFaction() == 0 || party.getVisibilityMult() == 0.0)
-				continue;
-
-			if (party.isLocation() && !party.isAlliedWithPlayer() && !party.isShowingDefenders() && party.RF_isScoutingFactionRevealed())
-				hasScoutedHiddenLocation = true;
 
 			if (party.isLocation() && party.isLocationType(::Const.World.LocationType.Unique))
 			{
@@ -110,15 +106,19 @@
 			if (party.isInCombat())
 			{
 				parties = ::World.getAllEntitiesAtPos(_pos, ::Const.World.CombatSettings.CombatPlayerDistance * 2.0);
-				foreach (p in parties)
-				{
-					if (p.isAlive() && !p.isPlayerControlled() && p.isAttackable() && p.getFaction() != 0 && p.getVisibilityMult() != 0.0
-						&& p.isLocation() && !p.isAlliedWithPlayer() && !p.isShowingDefenders() && p.RF_isScoutingFactionRevealed())
-					{
-						hasScoutedHiddenLocation = true;
-						break;
-					}
-				}
+				break;
+			}
+		}
+
+		// Filter to participating parties once, respecting unique-location isolation
+		local activeParties = parties.filter(@(_, _p) isValidCombatParty(_p) && (!isAtUniqueLocation || (_p.isLocation() && _p.isLocationType(::Const.World.LocationType.Unique))));
+
+		local hasScoutedHiddenLocation = false;
+		foreach (party in activeParties)
+		{
+			if (party.isLocation() && !party.isAlliedWithPlayer() && !party.isShowingDefenders() && party.RF_isScoutingFactionRevealed())
+			{
+				hasScoutedHiddenLocation = true;
 				break;
 			}
 		}
@@ -134,15 +134,8 @@
 		local unknownEntries = [];
 		local hasFortifications = false;
 
-		foreach (party in parties)
+		foreach (party in activeParties)
 		{
-			if (!party.isAlive() || party.isPlayerControlled())
-				continue;
-			if (!party.isAttackable() || party.getFaction() == 0 || party.getVisibilityMult() == 0.0)
-				continue;
-			if (isAtUniqueLocation && (!party.isLocation() || !party.isLocationType(::Const.World.LocationType.Unique)))
-				continue;
-
 			if (party.isAlliedWithPlayer())
 			{
 				if (party.getTroops().len() != 0 && allyBanners.find(party.getBanner()) == null)
@@ -152,39 +145,34 @@
 
 			if (party.isLocation() && !party.isShowingDefenders())
 			{
-				// Ensure defenders exist without re-triggering unique locations' onBeforeCombatStarted troop recovery
-				if (party.m.IsSpawningDefenders && party.m.DefenderSpawnList != null && party.m.Resources != 0)
+				party.RF_ensureDefenders();
+				local faction = ::World.FactionManager.getFaction(party.getFaction());
+				if (party.RF_isScoutingFactionRevealed() && faction != null)
 				{
-					if (!(party.m.Troops.len() != 0 && party.m.DefenderSpawnDay != 0 && ::World.getTime().Days - party.m.DefenderSpawnDay < 10))
-					{
-						party.createDefenders();
-					}
-				}
-
-				local scouting = party.RF_getCombatDialogScoutingData();
-				if (scouting.IsFactionRevealed)
-				{
-					if (scouting.ShowFortifications && !hasFortifications && party.getCombatLocation().Template[0] != null && party.getCombatLocation().Fortification != 0 && !party.getCombatLocation().ForceLineBattle)
-					{
+					local scouted = party.RF_getScoutedTroops();
+					if (scouted.NumRevealed >= 1 && party.RF_hasFortifications())
 						hasFortifications = true;
-					}
 
 					if (party.getTroops().len() != 0 && enemyBanners.find(party.getBanner()) == null)
 						enemyBanners.push(party.getBanner());
 
-					champions.extend(scouting.RevealedChampions);
-					foreach (id, count in scouting.RevealedEntityCounts)
-					{
-						entityTypes[id] += count;
-					}
+					champions.extend(scouted.Champions);
+					foreach (g in scouted.EntityGroups)
+						entityTypes[g.ID] += g.Count;
 
-					if (scouting.UnknownEntry != null)
-						unknownEntries.push(scouting.UnknownEntry);
+					if (scouted.NumRevealed == 0 || scouted.NumRevealed < scouted.TotalTypes)
+					{
+						unknownEntries.push({
+							Name = party.RF_getUnknownGarrisonText(faction, scouted.NumRevealed, scouted.UnrevealedUnitCount, true),
+							Icon = faction.RF_getScoutingIconName(),
+							Overlay = null
+						});
+					}
 				}
 				else
 				{
 					unknownEntries.push({
-						Name = format("<span style=\"color:%s\">Unknown garrison</span>", ::Const.UI.Color.NegativeValue),
+						Name = "Unknown garrison",
 						Icon = "player_01_orientation",
 						Overlay = null
 					});
@@ -192,75 +180,39 @@
 				continue;
 			}
 
-			if (party.isLocation() && !hasFortifications && party.getCombatLocation().Template[0] != null && party.getCombatLocation().Fortification != 0 && !party.getCombatLocation().ForceLineBattle)
-			{
+			if (party.isLocation() && party.RF_hasFortifications())
 				hasFortifications = true;
-			}
 
 			if (party.getTroops().len() != 0 && enemyBanners.find(party.getBanner()) == null)
 				enemyBanners.push(party.getBanner());
 
 			foreach (t in party.getTroops())
 			{
-				if (t.Script != "")
-				{
-					if (t.Variant != 0 && ::Const.DLC.Wildmen)
-						champions.push(t);
-					else
-						++entityTypes[t.ID];
-				}
+				if (t.Script == "")
+					continue;
+				if (t.Variant != 0 && ::Const.DLC.Wildmen)
+					champions.push(t);
+				else
+					++entityTypes[t.ID];
 			}
 		}
 
 		if (hasFortifications)
-		{
-			entities.push({
-				Name = "Fortifications",
-				Icon = "palisade_01_orientation",
-				Overlay = null
-			});
-		}
+			entities.push({ Name = "Fortifications", Icon = "palisade_01_orientation", Overlay = null });
 
 		foreach (c in champions)
-		{
-			entities.push({
-				Name = c.Name,
-				Icon = ::Const.EntityIcon[c.ID],
-				Overlay = "icons/miniboss.png"
-			});
-		}
+			entities.push({ Name = c.Name, Icon = ::Const.EntityIcon[c.ID], Overlay = "icons/miniboss.png" });
 
-		foreach (i, count in entityTypes)
+		foreach (id, count in entityTypes)
 		{
-			if (count <= 0)
-				continue;
-
-			if (count == 1)
-			{
-				entities.push({
-					Name = ::Const.Strings.getArticleCapitalized(::Const.Strings.EntityName[i]) + ::removeFromBeginningOfText("The ", ::Const.Strings.EntityName[i]),
-					Icon = ::Const.EntityIcon[i],
-					Overlay = null
-				});
-			}
-			else
-			{
-				local num = ::Const.Strings.EngageEnemyNumbers[::Math.max(0, ::Math.floor(::Math.minf(1.0, count / 14.0) * (::Const.Strings.EngageEnemyNumbers.len() - 1)))];
-				entities.push({
-					Name = num + " " + ::Const.Strings.EntityNamePlural[i],
-					Icon = ::Const.EntityIcon[i],
-					Overlay = null
-				});
-			}
+			if (count > 0)
+				entities.push({ Name = ::Reforged.Text.getEntityCountText(id, count), Icon = ::Const.EntityIcon[id], Overlay = null });
 		}
 
 		// WorldCombatDialog JS renders at most 7 rows (i <= 6); keep unknownEntries visible at the end if truncated
 		local maxRows = 7;
 		if (unknownEntries.len() != 0 && entities.len() + unknownEntries.len() > maxRows)
-		{
-			local keepRevealed = ::Math.max(0, maxRows - unknownEntries.len());
-			entities = entities.slice(0, keepRevealed);
-		}
+			entities = entities.slice(0, ::Math.max(0, maxRows - unknownEntries.len()));
 		entities.extend(unknownEntries);
 
 		return {
