@@ -98,7 +98,7 @@
 					id = 20,
 					type = "text",
 					icon = faction.RF_getScoutingIcon(),
-					text = "Unknown garrison of " + faction.RF_getScoutingName()
+					text = ::MSU.Text.colorNegative("Unknown garrison") + " of " + faction.RF_getScoutingName()
 				});
 			}
 			else
@@ -110,7 +110,7 @@
 						id = 20,
 						type = "text",
 						icon = faction.RF_getScoutingIcon(),
-						text = "Unknown remaining garrison of " + faction.RF_getScoutingName()
+						text = this.RF_getUnknownUnitsText(faction, scouted.UnrevealedUnitCount)
 					});
 				}
 			}
@@ -147,28 +147,34 @@
 			});
 		}
 
-		ret.push({
+		local isCampingNearby = ::World.Assets.isCamping() && this.RF_isPlayerNearby();
+		local hasProgress = factionScore > 0.0 || garrisonScore > 0.0;
+		local scoutingEntry = {
 			id = 22,
 			type = "hint",
 			icon = "ui/icons/vision.png",
-			text = format("Faction scouted: %i%%", ::Math.floor(factionScore).tointeger())
-		});
-		ret.push({
-			id = 23,
-			type = "hint",
-			icon = "ui/icons/vision.png",
-			text = format("Garrison scouted: %i%%", ::Math.floor(garrisonScore).tointeger())
-		});
+			text = garrisonScore >= 100.0 ? "Scouted" : (isCampingNearby ? "Scouting" : "Camp nearby to scout the garrison")
+		};
 
-		if (garrisonScore < 100.0)
+		if (isCampingNearby || hasProgress)
 		{
-			ret.push({
-				id = 24,
-				type = "hint",
-				icon = "ui/icons/vision.png",
-				text = "Camp nearby to scout the garrison"
-			});
+			scoutingEntry.children <- [
+				{
+					id = 23,
+					type = "hint",
+					icon = "ui/orientation/player_01_orientation.png",
+					text = format("Faction: %i%%", ::Math.floor(factionScore).tointeger())
+				},
+				{
+					id = 24,
+					type = "hint",
+					icon = "ui/orientation/player_01_orientation.png",
+					text = format("Garrison: %i%%", ::Math.floor(garrisonScore).tointeger())
+				}
+			];
 		}
+
+		ret.push(scoutingEntry);
 
 		return ret;
 	}}.getTooltip;
@@ -418,12 +424,19 @@
 		}
 
 		local totalTypes = groups.len();
+		local totalUnitCount = 0;
+		foreach (g in groups)
+		{
+			totalUnitCount += g.Count;
+		}
+
 		if (totalTypes == 0)
 		{
 			return {
 				Entries = [],
 				NumRevealed = 0,
-				TotalTypes = 0
+				TotalTypes = 0,
+				UnrevealedUnitCount = 0
 			};
 		}
 
@@ -436,7 +449,8 @@
 			return {
 				Entries = [],
 				NumRevealed = 0,
-				TotalTypes = totalTypes
+				TotalTypes = totalTypes,
+				UnrevealedUnitCount = totalUnitCount
 			};
 		}
 
@@ -452,12 +466,37 @@
 
 		// Take top numRevealed and restore vanilla display order
 		local revealed = revealOrder.slice(0, numRevealed);
+		local revealedUnitCount = 0;
+		foreach (g in revealed)
+		{
+			revealedUnitCount += g.Count;
+		}
+
 		revealed.sort(@(_a, _b) _a.VanillaIndex <=> _b.VanillaIndex);
 
 		return {
 			Entries = revealed.map(@(_g) _g.Entry),
 			NumRevealed = numRevealed,
-			TotalTypes = totalTypes
+			TotalTypes = totalTypes,
+			UnrevealedUnitCount = totalUnitCount - revealedUnitCount
 		};
 	}}.RF_getScoutedTroopComposition;
+
+	q.RF_getUnknownUnitsText <- { function RF_getUnknownUnitsText( _faction, _unrevealedUnitCount )
+	{
+		local singular = _faction.RF_getScoutingNameSingular();
+		if (_unrevealedUnitCount <= 1)
+		{
+			if (singular != null)
+				return ::MSU.Text.colorNegative("An unknown") + " " + singular;
+
+			return ::MSU.Text.colorNegative("An unknown unit") + " of " + _faction.RF_getScoutingName();
+		}
+
+		local num = ::Const.Strings.EngageEnemyNumbers[::Math.max(0, ::Math.floor(::Math.minf(1.0, _unrevealedUnitCount / 14.0) * (::Const.Strings.EngageEnemyNumbers.len() - 1)))];
+		if (singular != null)
+			return ::MSU.Text.colorNegative(num + " unknown") + " " + _faction.RF_getScoutingName();
+
+		return ::MSU.Text.colorNegative(num + " unknown units") + " of " + _faction.RF_getScoutingName();
+	}}.RF_getUnknownUnitsText;
 });

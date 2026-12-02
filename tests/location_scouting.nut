@@ -20,6 +20,16 @@ local function findTooltipEntry( _tooltip, _text )
 	return null;
 }
 
+local function findTooltipEntryByID( _tooltip, _id )
+{
+	foreach (e in _tooltip)
+	{
+		if ("id" in e && e.id == _id)
+			return e;
+	}
+	return null;
+}
+
 local function getGarrisonTextEntries( _tooltip )
 {
 	local ret = [];
@@ -106,15 +116,15 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 
 ::BBTest.add("location scouting: faction names and icons", function() {
 	local expected = [
-		[::Const.FactionType.Bandits, "Bandits", "ui/orientation/bandit_raider_orientation.png"],
-		[::Const.FactionType.Barbarians, "Barbarians", "ui/orientation/wildman_02_orientation.png"],
-		[::Const.FactionType.OrientalBandits, "Nomads", "ui/orientation/nomad_02_orientation.png"],
-		[::Const.FactionType.Orcs, "Orcs", "ui/orientation/orc_02_orientation.png"],
-		[::Const.FactionType.Goblins, "Goblins", "ui/orientation/goblin_01_orientation.png"],
-		[::Const.FactionType.Undead, "Ancient Dead", "ui/orientation/skeleton_01_orientation.png"],
-		[::Const.FactionType.Zombies, "Undead", "ui/orientation/zombie_01_orientation.png"],
-		[::Const.FactionType.RF_Draugr, "Barrowkin", "ui/orientation/rf_draugr_thrall_orientation.png"],
-		[::Const.FactionType.Beasts, "Beasts", "ui/orientation/direwolf_01_orientation.png"]
+		[::Const.FactionType.Bandits, "Bandits", "Bandit", "ui/orientation/bandit_raider_orientation.png"],
+		[::Const.FactionType.Barbarians, "Barbarians", "Barbarian", "ui/orientation/wildman_02_orientation.png"],
+		[::Const.FactionType.OrientalBandits, "Nomads", "Nomad", "ui/orientation/nomad_02_orientation.png"],
+		[::Const.FactionType.Orcs, "Orcs", "Orc", "ui/orientation/orc_02_orientation.png"],
+		[::Const.FactionType.Goblins, "Goblins", "Goblin", "ui/orientation/goblin_01_orientation.png"],
+		[::Const.FactionType.Undead, "Ancient Dead", "Ancient Dead", "ui/orientation/skeleton_01_orientation.png"],
+		[::Const.FactionType.Zombies, "Undead", "Undead", "ui/orientation/zombie_01_orientation.png"],
+		[::Const.FactionType.RF_Draugr, "Barrowkin", "Barrowkin", "ui/orientation/rf_draugr_thrall_orientation.png"],
+		[::Const.FactionType.Beasts, "Beasts", "Beast", "ui/orientation/direwolf_01_orientation.png"]
 	];
 
 	foreach (row in expected)
@@ -122,16 +132,19 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		local f = ::World.FactionManager.getFactionOfType(row[0]);
 		::BBTest.assert(f != null, "faction missing for type " + row[0]);
 		::BBTest.assertEq(row[1], f.RF_getScoutingName(), "scouting name mismatch for type " + row[0]);
-		::BBTest.assertEq(row[2], f.RF_getScoutingIcon(), "scouting icon mismatch for type " + row[0]);
+		::BBTest.assertEq(row[2], f.RF_getScoutingNameSingular(), "scouting singular name mismatch for type " + row[0]);
+		::BBTest.assertEq(row[3], f.RF_getScoutingIcon(), "scouting icon mismatch for type " + row[0]);
 	}
 }, { Phase = ::BBTest.Phase.World });
 
-::BBTest.add("location scouting: faction linear gain, spillover, and logarithmic garrison curve", function() {
+::BBTest.add("location scouting: faction linear gain, spillover, logarithmic curve, and scouting tooltip entry", function() {
 	local playerTile = ::World.State.getPlayer().getTile();
 	local nearTile = findTileAtDistance(playerTile, 1, 2);
 	local devSetting = ::Reforged.Mod.ModSettings.getSetting("Dev_SpawnsInfo");
 	local oldDev = devSetting.getValue();
 	devSetting.set(false);
+	local oldCamping = ::World.Assets.isCamping();
+	::World.Assets.setCamping(false);
 
 	local loc = spawnTestLocation("scripts/entity/world/locations/orc_ruins_location", nearTile, ::Const.FactionType.Orcs);
 	local cfg = ::Reforged.Config.Scouting;
@@ -140,18 +153,35 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 	local err = null;
 	try
 	{
-		// Before scouting: tooltip shows Unknown garrison, 0% / 0%, and camping hint
+		// Before scouting & not camping: red Unknown garrison, single hint entry without children
 		local tt0 = loc.getTooltip();
-		::BBTest.assert(hasTooltipText(tt0, "Unknown garrison"), "initial tooltip should show Unknown garrison");
-		::BBTest.assert(hasTooltipText(tt0, "Faction scouted: 0%"), "initial tooltip should show Faction scouted: 0%");
-		::BBTest.assert(hasTooltipText(tt0, "Garrison scouted: 0%"), "initial tooltip should show Garrison scouted: 0%");
-		::BBTest.assert(hasTooltipText(tt0, "Camp nearby to scout the garrison"), "initial tooltip should show camping hint");
+		::BBTest.assert(hasTooltipText(tt0, ::MSU.Text.colorNegative("Unknown garrison")), "initial tooltip should show negative-colored Unknown garrison");
+		local scout0 = findTooltipEntryByID(tt0, 22);
+		::BBTest.assert(scout0 != null, "scouting hint entry should exist");
+		::BBTest.assertEq("Camp nearby to scout the garrison", scout0.text);
+		::BBTest.assert(!("children" in scout0), "unscouted non-camping entry should have no children");
+
+		// While camping nearby: replaced with "Scouting" and 2 children (Faction & Garrison)
+		::World.Assets.setCamping(true);
+		local ttCamp0 = loc.getTooltip();
+		local scoutCamp0 = findTooltipEntryByID(ttCamp0, 22);
+		::BBTest.assert(scoutCamp0 != null, "scouting entry should exist while camping");
+		::BBTest.assertEq("Scouting", scoutCamp0.text);
+		::BBTest.assert("children" in scoutCamp0 && scoutCamp0.children.len() == 2, "Scouting entry should have 2 children");
+		::BBTest.assertEq("Faction: 0%", scoutCamp0.children[0].text);
+		::BBTest.assertEq("Garrison: 0%", scoutCamp0.children[1].text);
 
 		// Half of faction duration -> 50% faction, still hidden
 		loc.RF_updateScouting(cfg.FactionDurationHours * 0.5 * secPerHour, true, 1.0);
 		::BBTest.assertNear(50.0, loc.RF_getScoutingScoreFaction(), 0.01);
 		::BBTest.assertNear(0.0, loc.RF_getScoutingScoreGarrison(), 0.01);
 		::BBTest.assert(!loc.RF_isScoutingFactionRevealed(), "faction should not be revealed at 50%");
+
+		local ttCamp50 = loc.getTooltip();
+		local scoutCamp50 = findTooltipEntryByID(ttCamp50, 22);
+		::BBTest.assertEq("Scouting", scoutCamp50.text);
+		::BBTest.assertEq("Faction: 50%", scoutCamp50.children[0].text);
+		::BBTest.assertEq("Garrison: 0%", scoutCamp50.children[1].text);
 
 		// Remaining half of faction duration -> 100% faction, 0% garrison, faction revealed
 		loc.RF_updateScouting(cfg.FactionDurationHours * 0.5 * secPerHour, true, 1.0);
@@ -160,8 +190,8 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		::BBTest.assert(loc.RF_isScoutingFactionRevealed(), "faction should be revealed at 100%");
 
 		local ttFaction = loc.getTooltip();
-		local factionEntry = findTooltipEntry(ttFaction, "Unknown garrison of Orcs");
-		::BBTest.assert(factionEntry != null, "tooltip should show 'Unknown garrison of Orcs'");
+		local factionEntry = findTooltipEntry(ttFaction, ::MSU.Text.colorNegative("Unknown garrison") + " of Orcs");
+		::BBTest.assert(factionEntry != null, "tooltip should show negative-colored 'Unknown garrison' of Orcs");
 		::BBTest.assertEq("ui/orientation/orc_02_orientation.png", factionEntry.icon);
 
 		// Verify logarithmic garrison curve: 4 quarters of GarrisonDurationHours
@@ -198,18 +228,21 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		err = _e;
 	}
 
+	::World.Assets.setCamping(oldCamping);
 	devSetting.set(oldDev);
 	loc.die();
 	if (err != null)
 		throw err;
 }, { Phase = ::BBTest.Phase.World });
 
-::BBTest.add("location scouting: progressive reveal, vanilla display order, and fortifications", function() {
+::BBTest.add("location scouting: progressive reveal, unknown amount wording, vanilla display order, and fortifications", function() {
 	local playerTile = ::World.State.getPlayer().getTile();
 	local nearTile = findTileAtDistance(playerTile, 1, 2);
 	local devSetting = ::Reforged.Mod.ModSettings.getSetting("Dev_SpawnsInfo");
 	local oldDev = devSetting.getValue();
 	devSetting.set(false);
+	local oldCamping = ::World.Assets.isCamping();
+	::World.Assets.setCamping(false);
 
 	local loc = spawnTestLocation("scripts/entity/world/locations/orc_ruins_location", nearTile, ::Const.FactionType.Orcs);
 
@@ -237,28 +270,28 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		// 24%: 0 of 4 revealed, fortifications still hidden
 		loc.getFlags().set("RF_ScoutingScoreGarrison", 24.0);
 		local tt24 = loc.getTooltip();
-		::BBTest.assert(hasTooltipText(tt24, "Unknown garrison of Orcs"), "at 24% no units should be revealed");
+		::BBTest.assert(hasTooltipText(tt24, ::MSU.Text.colorNegative("Unknown garrison") + " of Orcs"), "at 24% no units should be revealed");
 		::BBTest.assert(!hasTooltipText(tt24, "This location has fortifications"), "fortifications should be hidden before first unit reveal");
 
-		// 25%: 1 of 4 revealed (OrcWarriors - largest count), fortifications NOW revealed, remaining unknown shown
+		// 25%: 1 of 4 revealed (6 OrcWarriors); 4+2+1 = 7 unrevealed -> "Many unknown" Orcs
 		loc.getFlags().set("RF_ScoutingScoreGarrison", 25.0);
 		local tt25 = loc.getTooltip();
 		local g25 = getGarrisonTextEntries(tt25);
 		::BBTest.assertEq(2, g25.len(), "25% should show 1 unit entry + remaining unknown");
 		::BBTest.assert(g25[0].text.find("Orc Warriors") != null, "1st revealed should be Orc Warriors, got: " + g25[0].text);
-		::BBTest.assertEq("Unknown remaining garrison of Orcs", g25[1].text);
+		::BBTest.assertEq(::MSU.Text.colorNegative("Many unknown") + " Orcs", g25[1].text);
 		::BBTest.assert(hasTooltipText(tt25, "This location has fortifications"), "fortifications should reveal along with the 1st unit");
 
-		// 50%: 2 of 4 revealed (OrcBerserkers + OrcWarriors) in VANILLA display order (Berserkers before Warriors)
+		// 50%: 2 of 4 revealed (OrcBerserkers + OrcWarriors) in VANILLA display order; 2+1 = 3 unrevealed -> "A few unknown" Orcs
 		loc.getFlags().set("RF_ScoutingScoreGarrison", 50.0);
 		local tt50 = loc.getTooltip();
 		local g50 = getGarrisonTextEntries(tt50);
 		::BBTest.assertEq(3, g50.len(), "50% should show 2 unit entries + remaining unknown");
 		::BBTest.assert(g50[0].text.find("Orc Berserkers") != null, "vanilla order puts Orc Berserkers before Orc Warriors, got: " + g50[0].text);
 		::BBTest.assert(g50[1].text.find("Orc Warriors") != null, "2nd displayed should be Orc Warriors, got: " + g50[1].text);
-		::BBTest.assertEq("Unknown remaining garrison of Orcs", g50[2].text);
+		::BBTest.assertEq(::MSU.Text.colorNegative("A few unknown") + " Orcs", g50[2].text);
 
-		// 75%: 3 of 4 revealed (OrcYoung, OrcBerserkers, OrcWarriors in vanilla order)
+		// 75%: 3 of 4 revealed (OrcYoung, OrcBerserkers, OrcWarriors in vanilla order); 1 unrevealed -> "An unknown" Orc
 		loc.getFlags().set("RF_ScoutingScoreGarrison", 75.0);
 		local tt75 = loc.getTooltip();
 		local g75 = getGarrisonTextEntries(tt75);
@@ -266,9 +299,9 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		::BBTest.assert(g75[0].text.find("Orc Young") != null, "got: " + g75[0].text);
 		::BBTest.assert(g75[1].text.find("Orc Berserkers") != null, "got: " + g75[1].text);
 		::BBTest.assert(g75[2].text.find("Orc Warriors") != null, "got: " + g75[2].text);
-		::BBTest.assertEq("Unknown remaining garrison of Orcs", g75[3].text);
+		::BBTest.assertEq(::MSU.Text.colorNegative("An unknown") + " Orc", g75[3].text);
 
-		// 100%: all 4 revealed in vanilla order (Champion first!), no remaining unknown, no camping hint
+		// 100%: all 4 revealed in vanilla order (Champion first!), no unknown entry, scouting entry says "Scouted" with 100% children
 		loc.getFlags().set("RF_ScoutingScoreGarrison", 100.0);
 		local tt100 = loc.getTooltip();
 		local g100 = getGarrisonTextEntries(tt100);
@@ -277,14 +310,21 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		::BBTest.assert(g100[1].text.find("Orc Young") != null);
 		::BBTest.assert(g100[2].text.find("Orc Berserkers") != null);
 		::BBTest.assert(g100[3].text.find("Orc Warriors") != null);
-		::BBTest.assert(!hasTooltipText(tt100, "Camp nearby to scout the garrison"), "camping hint should hide at 100%");
-		::BBTest.assert(hasTooltipText(tt100, "Garrison scouted: 100%"));
+		local scout100 = findTooltipEntryByID(tt100, 22);
+		::BBTest.assert(scout100 != null && scout100.text == "Scouted");
+		::BBTest.assertEq("Faction: 100%", scout100.children[0].text);
+		::BBTest.assertEq("Garrison: 100%", scout100.children[1].text);
+
+		// Verify "A plethora of unknown" Orcs when >= 14 troops remain unrevealed
+		local faction = ::World.FactionManager.getFaction(loc.getFaction());
+		::BBTest.assertEq(::MSU.Text.colorNegative("A plethora of unknown") + " Orcs", loc.RF_getUnknownUnitsText(faction, 15));
 	}
 	catch (_e)
 	{
 		err = _e;
 	}
 
+	::World.Assets.setCamping(oldCamping);
 	devSetting.set(oldDev);
 	loc.die();
 	if (err != null)
@@ -332,14 +372,14 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		::BBTest.assert(!farLoc.getFlags().has("RF_ScoutingScoreGarrison"), "zeroed garrison flag should be removed");
 		::BBTest.assertNear(50.0, farLoc.RF_getScoutingScoreFaction(), 0.01);
 		::BBTest.assert(farLoc.RF_isScoutingFactionRevealed(), "faction should stay revealed while decaying above 0%");
-		::BBTest.assert(hasTooltipText(farLoc.getTooltip(), "Unknown garrison of Orcs"), "tooltip should keep faction revealed during decay");
+		::BBTest.assert(hasTooltipText(farLoc.getTooltip(), ::MSU.Text.colorNegative("Unknown garrison") + " of Orcs"), "tooltip should keep faction revealed during decay");
 
 		// Finish faction decay -> faction 0, all flags cleared, reverts to Unknown garrison
 		farLoc.RF_updateScouting(cfg.FactionDecayDurationHours * 0.5 * secPerHour, false, 1.0);
 		::BBTest.assertNear(0.0, farLoc.RF_getScoutingScoreFaction(), 0.01);
 		::BBTest.assert(!farLoc.getFlags().has("RF_ScoutingScoreFaction"), "zeroed faction flag should be removed");
 		::BBTest.assert(!farLoc.RF_isScoutingFactionRevealed(), "faction should hide once decayed to 0%");
-		::BBTest.assert(hasTooltipText(farLoc.getTooltip(), "Unknown garrison"), "tooltip should revert to Unknown garrison at 0%");
+		::BBTest.assert(hasTooltipText(farLoc.getTooltip(), ::MSU.Text.colorNegative("Unknown garrison")), "tooltip should revert to Unknown garrison at 0%");
 	}
 	catch (_e)
 	{
