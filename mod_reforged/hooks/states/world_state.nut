@@ -1,4 +1,22 @@
 ::Reforged.HooksMod.hook("scripts/states/world_state", function(q) {
+	q.onUpdate = @(__original) { function onUpdate()
+	{
+		__original();
+		::Reforged.ScoutingOverlay.onFrame();
+	}}.onUpdate;
+
+	q.onHide = @(__original) { function onHide()
+	{
+		::Reforged.ScoutingOverlay.clear();
+		__original();
+	}}.onHide;
+
+	q.onFinish = @(__original) { function onFinish()
+	{
+		::Reforged.ScoutingOverlay.reset();
+		__original();
+	}}.onFinish;
+
 	q.startNewCampaign = @(__original) { function startNewCampaign()
 	{
 		__original();

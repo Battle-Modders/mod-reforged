@@ -253,6 +253,7 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		throw err;
 }, { Phase = ::BBTest.Phase.World });
 
+
 ::BBTest.add("location scouting: progressive reveal, unknown amount wording, vanilla display order, and fortifications", function() {
 	local playerTile = ::World.State.getPlayer().getTile();
 	local nearTile = findTileAtDistance(playerTile, 1, 2);
@@ -348,6 +349,7 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 	if (err != null)
 		throw err;
 }, { Phase = ::BBTest.Phase.World });
+
 
 ::BBTest.add("location scouting: hold nearby, decay order, and faction hysteresis", function() {
 	local playerTile = ::World.State.getPlayer().getTile();
@@ -506,6 +508,7 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 	if (err != null)
 		throw err;
 }, { Phase = ::BBTest.Phase.World });
+
 
 ::BBTest.add("location scouting: flags survive save and reload", function() {
 	local playerTile = ::World.State.getPlayer().getTile();
@@ -711,3 +714,77 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		throw err;
 }, { Phase = ::BBTest.Phase.World });
 
+
+
+::BBTest.add("location scouting: world overlay bar", function() {
+	local playerTile = ::World.State.getPlayer().getTile();
+	local nearTile = findTileAtDistance(playerTile, 1, 2);
+	local farTile = findTileAtDistance(playerTile, ::Reforged.Config.Scouting.MaxTileDistance + 3, ::Reforged.Config.Scouting.MaxTileDistance + 6);
+	::BBTest.assert(nearTile != null && farTile != null, "could not find near and far test tiles");
+
+	local devSetting = ::Reforged.Mod.ModSettings.getSetting("Dev_SpawnsInfo");
+	local oldDev = devSetting.getValue();
+	devSetting.set(false);
+
+	local nearLoc = spawnTestLocation("scripts/entity/world/locations/orc_ruins_location", nearTile, ::Const.FactionType.Orcs);
+	local farLoc = spawnTestLocation("scripts/entity/world/locations/orc_ruins_location", farTile, ::Const.FactionType.Orcs);
+	local overlay = ::Reforged.ScoutingOverlay;
+
+	local err = null;
+	try
+	{
+		// Only nearby scoutable locations are included
+		local nearby = overlay.getNearbyScoutableLocations();
+		::BBTest.assert(nearby.find(nearLoc) != null, "nearby scoutable location should be included in overlay");
+		::BBTest.assert(nearby.find(farLoc) == null, "far location should not be included in overlay");
+
+		local camera = overlay.getCameraState();
+
+		// Stage 1: faction scouting
+		nearLoc.getFlags().set("RF_ScoutingScoreFaction", 42.5);
+		local data = overlay.getBarUIData(nearLoc, camera, true);
+		::BBTest.assertEq(nearLoc.getID(), data.id);
+		::BBTest.assertEq("faction", data.stage);
+		::BBTest.assert(::Math.abs(data.progress - 42.5) < 0.01, "faction progress should match score");
+		::BBTest.assertEq(true, data.camping);
+		::BBTest.assertEq(false, data.complete);
+
+		// Stage 2: garrison scouting (after faction revealed)
+		nearLoc.getFlags().set("RF_ScoutingScoreFaction", 100.0);
+		nearLoc.getFlags().set("RF_ScoutingFactionRevealed", true);
+		nearLoc.getFlags().set("RF_ScoutingScoreGarrison", 60.0);
+		local garrisonData = overlay.getBarUIData(nearLoc, camera, false);
+		::BBTest.assertEq("garrison", garrisonData.stage);
+		::BBTest.assert(::Math.abs(garrisonData.progress - 60.0) < 0.01, "garrison progress should match score");
+		::BBTest.assertEq(false, garrisonData.camping);
+		::BBTest.assertEq(false, garrisonData.complete);
+
+		// Complete at 100% garrison
+		nearLoc.getFlags().set("RF_ScoutingScoreGarrison", 100.0);
+		local completeData = overlay.getBarUIData(nearLoc, camera, true);
+		::BBTest.assertEq("garrison", completeData.stage);
+		::BBTest.assertEq(true, completeData.complete);
+
+		// Visible banner shifts y upward (more negative CSS y) by BannerExtraPx / UIScale
+		local bannerSprite = nearLoc.getSprite("location_banner");
+		local oldBannerVisible = bannerSprite.Visible;
+		bannerSprite.Visible = false;
+		local noBannerY = overlay.getBarUIData(nearLoc, camera, true).y;
+		bannerSprite.Visible = true;
+		local withBannerY = overlay.getBarUIData(nearLoc, camera, true).y;
+		bannerSprite.Visible = oldBannerVisible;
+		local expectedDelta = overlay.Layout.BannerExtraPx / camera.UIScale;
+		::BBTest.assert(::Math.abs((noBannerY - withBannerY) - expectedDelta) < 0.01, "visible banner should lift bar by BannerExtraPx / UIScale");
+	}
+	catch (_e)
+	{
+		err = _e;
+	}
+
+	devSetting.set(oldDev);
+	nearLoc.die();
+	farLoc.die();
+	overlay.clear();
+	if (err != null)
+		throw err;
+}, { Phase = ::BBTest.Phase.World });
