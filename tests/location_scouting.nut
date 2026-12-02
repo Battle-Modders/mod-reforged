@@ -109,6 +109,15 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		::BBTest.assert(!hiddenLoc.RF_isScoutable(), "location should not be scoutable when Dev_SpawnsInfo is enabled");
 		devSetting.set(false);
 		::BBTest.assert(hiddenLoc.RF_isScoutable(), "location should be scoutable again when Dev_SpawnsInfo is disabled");
+
+		local oldFaction = hiddenLoc.getFaction();
+		hiddenLoc.setFaction(0);
+		::BBTest.assert(!hiddenLoc.RF_isScoutable(), "faction-0 location should not be scoutable");
+		hiddenLoc.setFaction(oldFaction);
+
+		hiddenLoc.m.IsAttackable = false;
+		::BBTest.assert(!hiddenLoc.RF_isScoutable(), "non-attackable location should not be scoutable");
+		hiddenLoc.m.IsAttackable = true;
 	}
 	catch (_e)
 	{
@@ -142,6 +151,7 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		::BBTest.assertEq(row[1], f.RF_getScoutingName(), "scouting name mismatch for type " + row[0]);
 		::BBTest.assertEq(row[2], f.RF_getScoutingNameSingular(), "scouting singular name mismatch for type " + row[0]);
 		::BBTest.assertEq(row[3], f.RF_getScoutingIcon(), "scouting icon mismatch for type " + row[0]);
+		::BBTest.assertEq(row[3].slice("ui/orientation/".len(), row[3].len() - 4), f.RF_getScoutingIconName(), "scouting icon name mismatch for type " + row[0]);
 	}
 }, { Phase = ::BBTest.Phase.World });
 
@@ -161,9 +171,9 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 	local err = null;
 	try
 	{
-		// Before scouting & not camping: red Unknown garrison, single hint entry without children
+		// Before scouting & not camping: vanilla uncolored Unknown garrison, single hint entry without children
 		local tt0 = loc.getTooltip();
-		::BBTest.assert(hasTooltipText(tt0, ::MSU.Text.colorNegative("Unknown garrison")), "initial tooltip should show negative-colored Unknown garrison");
+		::BBTest.assert(hasTooltipText(tt0, "Unknown garrison"), "initial tooltip should show vanilla Unknown garrison");
 		local scout0 = findTooltipEntryByID(tt0, 22);
 		::BBTest.assert(scout0 != null, "scouting hint entry should exist");
 		::BBTest.assertEq("Camp nearby to scout the garrison", scout0.text);
@@ -325,7 +335,7 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 
 		// Verify "A plethora of unknown" Orcs when >= 14 troops remain unrevealed
 		local faction = ::World.FactionManager.getFaction(loc.getFaction());
-		::BBTest.assertEq(::MSU.Text.colorNegative("A plethora of unknown") + " Orcs", loc.RF_getUnknownUnitsText(faction, 15));
+		::BBTest.assertEq(::MSU.Text.colorNegative("A plethora of unknown") + " Orcs", loc.RF_getUnknownGarrisonText(faction, 1, 15));
 	}
 	catch (_e)
 	{
@@ -387,7 +397,7 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		::BBTest.assertNear(0.0, farLoc.RF_getScoutingScoreFaction(), 0.01);
 		::BBTest.assert(!farLoc.getFlags().has("RF_ScoutingScoreFaction"), "zeroed faction flag should be removed");
 		::BBTest.assert(!farLoc.RF_isScoutingFactionRevealed(), "faction should hide once decayed to 0%");
-		::BBTest.assert(hasTooltipText(farLoc.getTooltip(), ::MSU.Text.colorNegative("Unknown garrison")), "tooltip should revert to Unknown garrison at 0%");
+		::BBTest.assert(hasTooltipText(farLoc.getTooltip(), "Unknown garrison"), "tooltip should revert to Unknown garrison at 0%");
 	}
 	catch (_e)
 	{
@@ -669,6 +679,24 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		captureCombatDialog(true, true);
 		::BBTest.assertEq(7, captured.Entities.len(), "should cap to 7 rows when unknown entry is present");
 		::BBTest.assertEq(format("<span style=\"color:%s\">An unknown</span> Orc", negColor), captured.Entities[6].Name, "unknown row must remain visible as last row");
+
+		// 8. Unique location isolation: unscouted unique location at same pos should fall back to vanilla unknown screen
+		// even when a scouted regular location is also within CombatPlayerDistance
+		local uniqueLoc = spawnTestLocation("scripts/entity/world/locations/legendary/black_monolith_location", nearTile, ::Const.FactionType.Undead);
+		local uniqueErr = null;
+		try
+		{
+			captureCombatDialog(true, true);
+			::BBTest.assertEq(0, captured.Entities.len(), "unscouted unique location should use vanilla unknown screen despite nearby scouted regular location");
+			::BBTest.assert(captured.Text.len() > 0, "unscouted unique location should show vanilla unknown text");
+		}
+		catch (_ue)
+		{
+			uniqueErr = _ue;
+		}
+		uniqueLoc.die();
+		if (uniqueErr != null)
+			throw uniqueErr;
 	}
 	catch (_e)
 	{

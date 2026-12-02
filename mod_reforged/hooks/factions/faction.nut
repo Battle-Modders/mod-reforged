@@ -59,39 +59,27 @@
 
 	q.RF_getScoutingName <- { function RF_getScoutingName()
 	{
-		local type = this.getType();
-		if (type in ::Reforged.Config.Scouting.FactionInfo && "Name" in ::Reforged.Config.Scouting.FactionInfo[type])
-			return ::Reforged.Config.Scouting.FactionInfo[type].Name;
-
-		return this.getName();
+		local info = this.getType() in ::Reforged.Config.Scouting.FactionInfo ? ::Reforged.Config.Scouting.FactionInfo[this.getType()] : null;
+		return info != null && "Name" in info ? info.Name : this.getName();
 	}}.RF_getScoutingName;
 
 	q.RF_getScoutingNameSingular <- { function RF_getScoutingNameSingular()
 	{
-		local type = this.getType();
-		if (type in ::Reforged.Config.Scouting.FactionInfo && "NameSingular" in ::Reforged.Config.Scouting.FactionInfo[type])
-			return ::Reforged.Config.Scouting.FactionInfo[type].NameSingular;
-
-		return null;
+		local info = this.getType() in ::Reforged.Config.Scouting.FactionInfo ? ::Reforged.Config.Scouting.FactionInfo[this.getType()] : null;
+		return info != null && "NameSingular" in info ? info.NameSingular : null;
 	}}.RF_getScoutingNameSingular;
 
 	q.RF_getScoutingIcon <- { function RF_getScoutingIcon()
 	{
-		local type = this.getType();
-		if (type in ::Reforged.Config.Scouting.FactionInfo && "Icon" in ::Reforged.Config.Scouting.FactionInfo[type])
-			return ::Reforged.Config.Scouting.FactionInfo[type].Icon;
-
-		return "ui/orientation/player_01_orientation.png";
+		local info = this.getType() in ::Reforged.Config.Scouting.FactionInfo ? ::Reforged.Config.Scouting.FactionInfo[this.getType()] : null;
+		return info != null && "Icon" in info ? info.Icon : "ui/orientation/player_01_orientation.png";
 	}}.RF_getScoutingIcon;
 
-	// Bare icon filename without "ui/orientation/" prefix or ".png" suffix (used by WorldCombatDialog)
+	// Bare icon filename without directory or extension (used by WorldCombatDialog)
 	q.RF_getScoutingIconName <- { function RF_getScoutingIconName()
 	{
-		local icon = this.RF_getScoutingIcon();
-		if (icon.find("ui/orientation/") == 0)
-			icon = icon.slice("ui/orientation/".len());
-		if (icon.len() > 4 && icon.slice(icon.len() - 4) == ".png")
-			icon = icon.slice(0, icon.len() - 4);
-		return icon;
+		local file = ::split(this.RF_getScoutingIcon(), "/").top();
+		local dot = file.find(".");
+		return dot != null ? file.slice(0, dot) : file;
 	}}.RF_getScoutingIconName;
 });
