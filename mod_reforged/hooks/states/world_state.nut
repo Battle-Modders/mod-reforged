@@ -6,6 +6,24 @@
 	// The locations chosen for the combat dialog, see RF_chooseCombatLocations(). Only set while the dialog is open.
 	q.m.RF_CombatChoice <- null;
 
+	q.onUpdate = @(__original) { function onUpdate()
+	{
+		__original();
+		::Reforged.ScoutingOverlay.onFrame();
+	}}.onUpdate;
+
+	q.onHide = @(__original) { function onHide()
+	{
+		::Reforged.ScoutingOverlay.clear();
+		__original();
+	}}.onHide;
+
+	q.onFinish = @(__original) { function onFinish()
+	{
+		::Reforged.ScoutingOverlay.reset();
+		__original();
+	}}.onFinish;
+
 	q.startNewCampaign = @(__original) { function startNewCampaign()
 	{
 		__original();
