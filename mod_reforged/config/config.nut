@@ -18,11 +18,11 @@
 	Scouting = {
 		MaxTileDistance = 3,
 		UpdateInterval = 0.25, // Virtual seconds between scouting updates
-		FactionDurationHours = 2.0, // In-game hours to scout faction 0 -> 100% (linear)
-		GarrisonDurationHours = 10.0, // In-game hours to scout garrison 0 -> 100% (logarithmic)
+		FactionDurationSeconds = ::World.getTime().SecondsPerDay * 0.5, // In-game seconds to scout faction 0 -> 100% (linear)
+		GarrisonDurationSeconds = ::World.getTime().SecondsPerDay * 0.5, // In-game seconds to scout garrison 0 -> 100% (logarithmic)
 		GarrisonCurveSteepness = 9.0, // Logarithmic steepness parameter k in S(u) = 100 * ln(1 + k*u) / ln(1 + k)
-		GarrisonDecayDurationHours = 48.0, // In-game hours away to decay garrison 100 -> 0%
-		FactionDecayDurationHours = 48.0, // In-game hours away to decay faction 100 -> 0%
+		GarrisonDecayDurationSeconds = ::World.getTime().SecondsPerDay * 2.0, // In-game seconds away to decay garrison 100 -> 0%
+		FactionDecayDurationSeconds = ::World.getTime().SecondsPerDay * 2.0, // In-game seconds away to decay faction 100 -> 0%
 		LookoutSpeedMult = 2.0,
 		FactionInfo = {
 			[::Const.FactionType.Bandits] = { Name = "Bandits", NameSingular = "Bandit", Icon = "ui/orientation/bandit_raider_orientation.png" },
