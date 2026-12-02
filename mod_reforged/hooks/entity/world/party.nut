@@ -20,6 +20,13 @@
 			return;
 		}
 
+		local mode = ::Reforged.Mod.ModSettings.getSetting("LookoutEnemyAlertMode").getValue();
+		if (mode == "Disabled")
+		{
+			this.m.RF_IsLookoutAlerted = false;
+			return;
+		}
+
 		if (!this.m.RF_IsTargetingPlayer || this.isHiddenToPlayer())
 		{
 			this.m.RF_IsLookoutAlerted = false;
@@ -40,11 +47,19 @@
 
 		if (!::World.State.isPaused())
 		{
-			::World.State.setPause(true);
-			::World.State.playEnemyDiscoveredSound();
-			if (("TopbarDayTimeModule" in ::World) && ::World.TopbarDayTimeModule != null)
+			if (mode == "Pause")
 			{
-				::World.TopbarDayTimeModule.showMessage("ENEMY APPROACHING", "(Press Spacebar)");
+				::World.State.setPause(true);
+				::World.State.playEnemyDiscoveredSound();
+				if (("TopbarDayTimeModule" in ::World) && ::World.TopbarDayTimeModule != null)
+				{
+					::World.TopbarDayTimeModule.showMessage("ENEMY APPROACHING", "(Press Spacebar)");
+				}
+			}
+			else if (mode == "Slow Motion")
+			{
+				::World.State.RF_triggerLookoutSlowMotion(1.0);
+				::World.State.playEnemyDiscoveredSound();
 			}
 		}
 	}}.onUpdate;

@@ -1,4 +1,123 @@
 ::Reforged.HooksMod.hook("scripts/states/world_state", function(q) {
+	q.m.RF_LookoutSlowMoEndTime <- 0.0;
+	q.m.RF_LookoutSlowMoSpeedMult <- 0.25;
+
+	q.RF_isLookoutSlowMotionActive <- { function RF_isLookoutSlowMotionActive()
+	{
+		return this.m.RF_LookoutSlowMoEndTime > ::Time.getRealTimeF();
+	}}.RF_isLookoutSlowMotionActive;
+
+	q.RF_triggerLookoutSlowMotion <- { function RF_triggerLookoutSlowMotion( _duration = 1.0 )
+	{
+		this.m.RF_LookoutSlowMoEndTime = ::Time.getRealTimeF() + _duration;
+		::World.setSpeedMult(::Const.World.SpeedSettings.NormalMult * this.m.RF_LookoutSlowMoSpeedMult);
+
+		if (("TopbarDayTimeModule" in ::World) && ::World.TopbarDayTimeModule != null)
+		{
+			::World.TopbarDayTimeModule.showMessage("ENEMY APPROACHING", "");
+		}
+	}}.RF_triggerLookoutSlowMotion;
+
+	q.RF_cancelLookoutSlowMotion <- { function RF_cancelLookoutSlowMotion( _restoreMessage = true )
+	{
+		if (this.m.RF_LookoutSlowMoEndTime <= 0.0)
+			return;
+
+		this.m.RF_LookoutSlowMoEndTime = 0.0;
+
+		if (_restoreMessage && !this.isPaused() && ("TopbarDayTimeModule" in ::World) && ::World.TopbarDayTimeModule != null)
+		{
+			if (::World.Assets.isCamping())
+			{
+				::World.TopbarDayTimeModule.showMessage("ENCAMPED", "");
+			}
+			else
+			{
+				::World.TopbarDayTimeModule.hideMessage();
+			}
+		}
+	}}.RF_cancelLookoutSlowMotion;
+
+	q.onUpdate = @(__original) { function onUpdate()
+	{
+		local slowMoWasActive = this.m.RF_LookoutSlowMoEndTime > 0.0;
+		local slowMoActive = slowMoWasActive && !this.isPaused() && ::Time.getRealTimeF() < this.m.RF_LookoutSlowMoEndTime;
+
+		if (slowMoActive)
+		{
+			local savedLastSpeed = this.m.LastWorldSpeedMult;
+			local savedMinSpeed = this.m.MinWorldSpeedMult;
+			local slowSpeed = ::Const.World.SpeedSettings.NormalMult * this.m.RF_LookoutSlowMoSpeedMult;
+			this.m.LastWorldSpeedMult = slowSpeed;
+			this.m.MinWorldSpeedMult = slowSpeed;
+
+			local err = null;
+			try
+			{
+				__original();
+			}
+			catch (_e)
+			{
+				err = _e;
+			}
+
+			if (this.m.LastWorldSpeedMult == slowSpeed)
+				this.m.LastWorldSpeedMult = savedLastSpeed;
+			if (this.m.MinWorldSpeedMult == slowSpeed)
+				this.m.MinWorldSpeedMult = savedMinSpeed;
+
+			if (err != null)
+				throw err;
+		}
+		else
+		{
+			if (slowMoWasActive)
+			{
+				this.RF_cancelLookoutSlowMotion(!this.isPaused());
+			}
+
+			__original();
+		}
+	}}.onUpdate;
+
+	q.setPause = @(__original) { function setPause( _f )
+	{
+		if (this.m.RF_LookoutSlowMoEndTime > 0.0)
+		{
+			this.RF_cancelLookoutSlowMotion(false);
+			if (_f || this.m.IsGameAutoPaused)
+			{
+				::World.setSpeedMult(this.m.LastWorldSpeedMult);
+			}
+		}
+
+		__original(_f);
+	}}.setPause;
+
+	q.setNormalTime = @(__original) { function setNormalTime( _force = false )
+	{
+		this.RF_cancelLookoutSlowMotion(true);
+		__original(_force);
+	}}.setNormalTime;
+
+	q.setFastTime = @(__original) { function setFastTime( _force = false )
+	{
+		this.RF_cancelLookoutSlowMotion(true);
+		__original(_force);
+	}}.setFastTime;
+
+	q.setVeryFastTime = @(__original) { function setVeryFastTime( _force = false )
+	{
+		this.RF_cancelLookoutSlowMotion(true);
+		__original(_force);
+	}}.setVeryFastTime;
+
+	q.onHide = @(__original) { function onHide()
+	{
+		this.RF_cancelLookoutSlowMotion(false);
+		__original();
+	}}.onHide;
+
 	q.startNewCampaign = @(__original) { function startNewCampaign()
 	{
 		__original();

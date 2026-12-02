@@ -1,8 +1,26 @@
-// Runtime tests for Lookout follower auto-pause and ambush formation preservation
+// Runtime tests for Lookout follower auto-pause, slow-motion alert mode, and ambush formation preservation
 
 local spawnedParties = [];
 local savedSlots = null;
 local savedFormation = null;
+local savedAlertMode = null;
+
+local function setAlertMode( _mode )
+{
+	local setting = ::Reforged.Mod.ModSettings.getSetting("LookoutEnemyAlertMode");
+	if (savedAlertMode == null)
+		savedAlertMode = setting.getValue();
+	setting.set(_mode);
+}
+
+local function restoreAlertMode()
+{
+	if (savedAlertMode != null)
+	{
+		::Reforged.Mod.ModSettings.getSetting("LookoutEnemyAlertMode").set(savedAlertMode);
+		savedAlertMode = null;
+	}
+}
 
 local function setLookout( _enabled )
 {
@@ -73,6 +91,8 @@ local function cleanupWorldTest()
 	while (::World.State.getMenuStack().hasBacksteps())
 		::World.State.getMenuStack().pop();
 
+	::World.State.RF_cancelLookoutSlowMotion(true);
+
 	foreach (p in spawnedParties)
 	{
 		if (p != null && p.isAlive())
@@ -84,6 +104,8 @@ local function cleanupWorldTest()
 	::World.State.m.IsGameAutoPaused = false;
 
 	restoreLookout();
+	restoreAlertMode();
+	::World.State.resetSpeedToNormal();
 	::World.State.setPause(true);
 }
 
@@ -169,7 +191,7 @@ local function refreshVisibility( _party )
 	local lookout = ::World.Retinue.getFollower("follower.lookout");
 	::BBTest.assert(lookout != null, "follower.lookout exists");
 	local effects = lookout.getEffects();
-	::BBTest.assert(effects.find("Pauses the game whenever a visible enemy party targets your company") != null, "effects list includes auto-pause description");
+	::BBTest.assert(effects.find("Pauses or Slows down time when a visible enemy party targets your company (depends on mod settings)") != null, "effects list includes auto-pause description");
 	::BBTest.assert(effects.find("Prevents your formation from being scattered when ambushed") != null, "effects list includes ambush formation description");
 }, { Phase = ::BBTest.Phase.World });
 
@@ -208,6 +230,7 @@ local function refreshVisibility( _party )
 
 ::BBTest.add("lookout_autopause_intercept_order", function() {
 	cleanupWorldTest();
+	setAlertMode("Pause");
 	setLookout(true);
 
 	local player = ::World.State.getPlayer();
@@ -246,6 +269,7 @@ local function refreshVisibility( _party )
 
 ::BBTest.add("lookout_autopause_cooldown_and_reset", function() {
 	cleanupWorldTest();
+	setAlertMode("Pause");
 	setLookout(true);
 
 	local player = ::World.State.getPlayer();
@@ -307,6 +331,7 @@ local function refreshVisibility( _party )
 
 ::BBTest.add("lookout_autopause_guards", function() {
 	cleanupWorldTest();
+	setAlertMode("Pause");
 	setLookout(false);
 
 	local player = ::World.State.getPlayer();
@@ -344,6 +369,90 @@ local function refreshVisibility( _party )
 	::BBTest.assert(!::World.State.m.IsGamePaused, "must not set manual pause while IsGameAutoPaused is true");
 	::BBTest.assert(!party.m.RF_IsLookoutAlerted, "must not mark alerted while IsGameAutoPaused is true");
 	::World.State.m.IsGameAutoPaused = false;
+
+	cleanupWorldTest();
+}, { Phase = ::BBTest.Phase.World });
+
+::BBTest.add("lookout_alert_mode_slow_motion", function() {
+	cleanupWorldTest();
+	setAlertMode("Slow Motion");
+	setLookout(true);
+
+	local player = ::World.State.getPlayer();
+	local nearTile = findTileInRange(player.getTile(), 180.0, 260.0, true);
+	local party = spawnHostilePartyAt(nearTile);
+	// Slow movement speed so the party does not close to combat distance during the 1s slow-mo window
+	party.setMovementSpeed(10.0);
+
+	local order = ::new("scripts/ai/world/orders/intercept_order");
+	order.setTarget(player);
+	party.getController().clearOrders();
+	party.getController().addOrder(order);
+
+	refreshVisibility(party);
+	yield ::BBTest.waitFrames(3);
+	::BBTest.assert(!party.isHiddenToPlayer(), "party is visible");
+
+	// Start running at Fast speed so we verify previous speed is restored after slow motion
+	::World.State.setFastTime();
+	::BBTest.assert(!::World.State.isPaused(), "game running at Fast speed");
+	::BBTest.assertNear(::Const.World.SpeedSettings.FastMult, ::World.getSpeedMult(), 0.01, "Fast speed active before alert");
+
+	party.onUpdate();
+
+	local expectedSlow = ::Const.World.SpeedSettings.NormalMult * 0.25;
+	::BBTest.assert(!::World.State.isPaused(), "Slow Motion mode must not pause the game");
+	::BBTest.assert(::World.State.RF_isLookoutSlowMotionActive(), "slow motion should be active");
+	::BBTest.assertNear(expectedSlow, ::World.getSpeedMult(), 0.01, "world speed immediately slowed to quarter speed");
+	::BBTest.assertNear(::Const.World.SpeedSettings.FastMult, ::World.State.getLastWorldSpeedMult(), 0.01, "LastWorldSpeedMult preserved");
+
+	// Wait partway through the 1s slow-motion window and verify speed stays at quarter speed across frames
+	yield ::BBTest.waitMs(200);
+	::BBTest.assert(::World.State.RF_isLookoutSlowMotionActive(), "slow motion still active at 200ms");
+	::BBTest.assertNear(expectedSlow, ::World.getSpeedMult(), 0.01, "world speed remains quarter speed during slow motion");
+
+	// Wait past 1s and verify slow motion ends and restores FastMult
+	yield ::BBTest.waitMs(1000);
+	::BBTest.assert(!::World.State.RF_isLookoutSlowMotionActive(), "slow motion should expire after 1 second");
+	::BBTest.assertNear(::Const.World.SpeedSettings.FastMult, ::World.getSpeedMult(), 0.01, "Fast speed restored after slow motion expires");
+
+	// Manual pause during slow motion cancels slow motion without corrupting LastWorldSpeedMult
+	::World.State.RF_triggerLookoutSlowMotion(1.0);
+	::BBTest.assert(::World.State.RF_isLookoutSlowMotionActive(), "slow motion re-triggered");
+	::World.State.setPause(true);
+	::BBTest.assert(!::World.State.RF_isLookoutSlowMotionActive(), "manual pause cancels slow motion");
+	::BBTest.assertNear(::Const.World.SpeedSettings.FastMult, ::World.State.getLastWorldSpeedMult(), 0.01, "manual pause during slow motion preserves FastMult");
+	::World.State.setPause(false);
+	::BBTest.assertNear(::Const.World.SpeedSettings.FastMult, ::World.getSpeedMult(), 0.01, "unpausing resumes at FastMult");
+
+	cleanupWorldTest();
+}, { Phase = ::BBTest.Phase.World });
+
+::BBTest.add("lookout_alert_mode_disabled", function() {
+	cleanupWorldTest();
+	setAlertMode("Disabled");
+	setLookout(true);
+
+	local player = ::World.State.getPlayer();
+	local nearTile = findTileInRange(player.getTile(), 110.0, 200.0, true);
+	local party = spawnHostilePartyAt(nearTile);
+
+	local order = ::new("scripts/ai/world/orders/intercept_order");
+	order.setTarget(player);
+	party.getController().clearOrders();
+	party.getController().addOrder(order);
+
+	refreshVisibility(party);
+	yield ::BBTest.waitFrames(3);
+	::BBTest.assert(!party.isHiddenToPlayer(), "party is visible");
+
+	::World.State.setNormalTime();
+	party.onUpdate();
+
+	::BBTest.assert(!::World.State.isPaused(), "Disabled mode must not pause");
+	::BBTest.assert(!::World.State.RF_isLookoutSlowMotionActive(), "Disabled mode must not trigger slow motion");
+	::BBTest.assertNear(::Const.World.SpeedSettings.NormalMult, ::World.getSpeedMult(), 0.01, "Disabled mode keeps normal speed");
+	::BBTest.assert(!party.m.RF_IsLookoutAlerted, "Disabled mode must not mark party alerted");
 
 	cleanupWorldTest();
 }, { Phase = ::BBTest.Phase.World });
