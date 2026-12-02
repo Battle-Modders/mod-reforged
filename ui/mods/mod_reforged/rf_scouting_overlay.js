@@ -26,11 +26,17 @@ RF_ScoutingOverlay.prototype.destroy = function()
 	}
 };
 
+RF_ScoutingOverlay.Icon = 'ui/icons/vision.png';
+
 RF_ScoutingOverlay.prototype.createBar = function( _id )
 {
 	var bar = $('<div class="rf-scouting-bar"/>');
+	var icon = $('<img class="rf-scouting-icon"/>').attr('src', Path.GFX + RF_ScoutingOverlay.Icon);
+	var track = $('<div class="rf-scouting-bar-track"/>');
 	var fill = $('<div class="rf-scouting-bar-fill"/>');
-	bar.append(fill);
+	track.append(fill);
+	bar.append(icon);
+	bar.append(track);
 	this.mContainer.append(bar);
 	this.mBars[_id] = bar;
 	return bar;
@@ -86,7 +92,7 @@ RF_ScoutingOverlay.prototype.setBars = function( _bars )
 		bar.toggleClass('rf-scouting-complete', data.complete === true);
 
 		var pct = Math.max(0, Math.min(100, data.progress));
-		bar.children('.rf-scouting-bar-fill').css('width', pct + '%');
+		bar.find('.rf-scouting-bar-fill').css('width', pct + '%');
 
 		var fontSize = data.scale;
 		if (bar.data('rf-font-size') !== fontSize)
