@@ -428,8 +428,9 @@
 			? @(_s) format("<span style=\"color:%s\">%s</span>", ::Const.UI.Color.NegativeValue, _s)
 			: @(_s) ::MSU.Text.colorNegative(_s);
 
-		if (_numRevealed == 0)
-			return colorNeg("Unknown garrison") + " of " + _faction.RF_getScoutingName();
+		// Instead of showing "unknown garrison" we show the amount of troops e.g. "Many unknown Brigands".
+		// if (_numRevealed == 0)
+		// 	return colorNeg("Unknown garrison") + " of " + _faction.RF_getScoutingName();
 
 		// Factions with a unit noun (e.g. "Bandit"/"Bandits") read "An unknown Bandit";
 		// named factions without one (e.g. noble houses) fall back to "An unknown unit of <FactionName>".
