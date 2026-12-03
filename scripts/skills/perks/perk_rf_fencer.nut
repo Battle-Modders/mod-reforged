@@ -52,7 +52,7 @@ this.perk_rf_fencer <- ::inherit("scripts/skills/skill", {
 		}
 	}
 
-	function onAfterUpdate( _ )
+	function onAfterUpdate( _properties )
 	{
 		if (!this.isEnabled())
 			return;
