@@ -52,6 +52,18 @@ this.perk_rf_fencer <- ::inherit("scripts/skills/skill", {
 		}
 	}
 
+	function onAfterUpdate( _ )
+	{
+		if (!this.isEnabled())
+			return;
+
+		local weapon = this.getContainer().getActor().getMainhandItem();
+		foreach (skill in weapon.getSkills())
+		{
+			skill.m.FatigueCostMult *= this.m.FatigueMult;
+		}
+	}
+
 	function onAnySkillUsed( _skill, _targetEntity, _properties )
 	{
 		if (!this.getContainer().getActor().isPlayerControlled() || !this.isEnabled())
