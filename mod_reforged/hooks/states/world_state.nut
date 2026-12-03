@@ -1,4 +1,7 @@
 ::Reforged.HooksMod.hook("scripts/states/world_state", function(q) {
+	// Transient context populated only while showCombatDialog() runs for a scouted hidden-defender location.
+	// Coordinates with location.nut hooks (isShowingDefenders, onBeforeCombatStarted, getTroops) so vanilla's
+	// showCombatDialog handles party gathering, troop merging, and formatting while only exposing scouted intel.
 	q.m.RF_CombatDialogScouting <- null;
 
 	q.onUpdate = @(__original) { function onUpdate()
@@ -70,6 +73,8 @@
 		return ret;
 	}}.onMouseInput;
 
+	// Intercepts vanilla showCombatDialog when a scouted hidden-defender location is involved so the dialog
+	// displays revealed scouting intel instead of vanilla's generic "no idea what you'll be facing" screen.
 	q.showCombatDialog = @(__original) { function showCombatDialog( _isPlayerInitiated = true, _isCombatantsVisible = true, _allowFormationPicking = true, _properties = null, _pos = null )
 	{
 		if (_properties != null)
@@ -108,8 +113,12 @@
 		if (!hasScoutedHiddenLocation)
 			return __original(_isPlayerInitiated, _isCombatantsVisible, _allowFormationPicking, _properties, _pos);
 
-		// Let vanilla handle party gathering, unique/ongoing-combat rules, banners, troop merging, formatting,
-		// and dialog setup while location hooks supply only scouted intel and collect unrevealed summaries.
+		// Shared state between this hook and location.nut while vanilla showCombatDialog runs:
+		//   HasScoutedLocation:       true once at least one scouted hidden location actually enters vanilla's party loop
+		//   HasVisibleFortifications: true if any visible location or >=1-type-revealed scouted location has fortifications
+		//   ScoutedTroops:            map of location ID -> revealed troop stubs returned by location.getTroops()
+		//   EnemyBanners:             banners of scouted locations (fallback in case defenders spawned after vanilla's banner check)
+		//   UnknownEntries:           formatted rows for unrevealed troops/garrisons, appended in CombatDialog.show
 		local ctx = {
 			HasScoutedLocation = false,
 			HasVisibleFortifications = false,
@@ -119,6 +128,8 @@
 		};
 		this.m.RF_CombatDialogScouting = ctx;
 
+		// Temporarily wrap CombatDialog.show to post-process vanilla's assembled rows and banners.
+		// Both dialog.show and RF_CombatDialogScouting are always restored below even if __original throws.
 		local dialog = this.m.CombatDialog;
 		local original_show = dialog.show;
 		local err = null;
@@ -129,7 +140,8 @@
 				return original_show.call(this, _entities, _allyBanners, _enemyBanners, _allowDisengage, _allowFormationPicking, _text, _image, _disengageText);
 
 			// Strip sentinel rows used to prevent vanilla's entities.len() == 0 banner wipe when NumRevealed == 0,
-			// and reconcile the Fortifications row with locations whose fortifications should actually be shown.
+			// and reconcile the Fortifications row (vanilla's loop 1 can falsely add it for 0%-garrison locations
+			// or miss it when an ongoing combat breaks loop 1 early).
 			local entities = _entities.filter(@(_, _e) _e.Name != "__RF_SENTINEL__" && (ctx.HasVisibleFortifications || _e.Name != "Fortifications"));
 			if (ctx.HasVisibleFortifications && (entities.len() == 0 || entities[0].Name != "Fortifications"))
 				entities.insert(0, { Name = "Fortifications", Icon = "palisade_01_orientation", Overlay = null });

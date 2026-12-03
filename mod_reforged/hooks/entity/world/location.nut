@@ -23,8 +23,8 @@
 	}}.onDeserialize;
 
 	// Always show defenders when dev spawns info is turned on.
-	// During showCombatDialog scouting interception, also report true for hidden locations so vanilla's
-	// party loop does not break early; onBeforeCombatStarted/getTroops then supply only revealed intel.
+	// During world_state.showCombatDialog() scouting interception, also report true for hostile hidden locations
+	// so vanilla's party loop does not break early; onBeforeCombatStarted and getTroops then restrict output to revealed intel.
 	q.isShowingDefenders = @(__original) { function isShowingDefenders()
 	{
 		if (::Reforged.Mod.ModSettings.getSetting("Dev_SpawnsInfo").getValue())
@@ -37,6 +37,9 @@
 		return ret;
 	}}.isShowingDefenders;
 
+	// During showCombatDialog() scouting interception, vanilla calls onBeforeCombatStarted() right before getTroops().
+	// For scouted hidden locations we let vanilla spawn/refresh defenders, then stage only the revealed subset into
+	// ctx.ScoutedTroops and record banner/fortification/unknown-row metadata for CombatDialog.show post-processing.
 	q.onBeforeCombatStarted = @(__original) { function onBeforeCombatStarted()
 	{
 		local ctx = !::MSU.isNull(::World.State) ? ::World.State.m.RF_CombatDialogScouting : null;
@@ -67,9 +70,12 @@
 			if (scouted.NumRevealed >= 1 && this.RF_hasFortifications())
 				ctx.HasVisibleFortifications = true;
 
+			// Record banner after __original() in case m.Troops was still empty during vanilla's earlier banner check
 			if (this.m.Troops.len() != 0)
 				ctx.EnemyBanners.push(this.getBanner());
 
+			// Vanilla's combat-dialog troop loop only reads Script, Variant, ID (and Name for champions),
+			// so lightweight stubs are enough to feed revealed non-champion counts into vanilla's aggregator.
 			local revealedTroops = clone scouted.Champions;
 			foreach (g in scouted.EntityGroups)
 			{
@@ -85,8 +91,8 @@
 					Overlay = null
 				});
 
-				// Sentinel keeps vanilla's entities.len() > 0 when NumRevealed == 0 so vanilla preserves all banners
-				// while still letting vanilla's !listEntities check hide combatants in blind ambushes
+				// Sentinel champion keeps vanilla's entities.len() > 0 when NumRevealed == 0 so vanilla preserves
+				// all banners while still letting vanilla's !listEntities check hide combatants in blind ambushes
 				if (revealedTroops.len() == 0)
 					revealedTroops.push({ Script = "x", Variant = 1, ID = 0, Name = "__RF_SENTINEL__" });
 			}
@@ -105,6 +111,9 @@
 		}
 	}}.onBeforeCombatStarted;
 
+	// During showCombatDialog() scouting interception, vanilla calls getTroops() twice per enemy location:
+	//   1) Before onBeforeCombatStarted() for the enemy-banner check (hide unscouted hidden locations so they don't leak banners)
+	//   2) After onBeforeCombatStarted() for troop counting (return the revealed subset staged in ctx.ScoutedTroops)
 	q.getTroops = @(__original) { function getTroops()
 	{
 		local ctx = !::MSU.isNull(::World.State) ? ::World.State.m.RF_CombatDialogScouting : null;
@@ -114,8 +123,6 @@
 			if (id in ctx.ScoutedTroops)
 				return ctx.ScoutedTroops[id];
 
-			// Before onBeforeCombatStarted() (vanilla's enemy-banner check), hide troops of unscouted hidden locations
-			// so their banner is not leaked when sharing a fight with a scouted location
 			if (!this.RF_isScoutingFactionRevealed())
 			{
 				::World.State.m.RF_CombatDialogScouting = null;
