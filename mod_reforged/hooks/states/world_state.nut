@@ -82,13 +82,13 @@
 
 		// Temporarily wrap CombatDialog.show so vanilla showCombatDialog still handles all setup (pausing, image,
 		// disengage rules, MenuStack), while substituting our scouted entities/banners and clearing vanilla's
-		// "no idea what you are up against" fallback text. Always restore origShow even if __original throws.
+		// "no idea what you are up against" fallback text. Always restore original_show even if __original throws.
 		local dialog = this.m.CombatDialog;
-		local origShow = dialog.show;
+		local original_show = dialog.show;
 		local err = null;
 		dialog.show = function( _entities, _allyBanners, _enemyBanners, _allowDisengage, _allowFormationPicking, _text, _image, _disengageText = "Cancel" )
 		{
-			return origShow.call(this, scoutedData.Entities, scoutedData.AllyBanners, scoutedData.EnemyBanners, _allowDisengage, _allowFormationPicking, "", _image, _disengageText);
+			return original_show.call(this, scoutedData.Entities, scoutedData.AllyBanners, scoutedData.EnemyBanners, _allowDisengage, _allowFormationPicking, "", _image, _disengageText);
 		};
 
 		try
@@ -100,7 +100,7 @@
 			err = _e;
 		}
 
-		dialog.show = origShow;
+		dialog.show = original_show;
 		if (err != null)
 			throw err;
 	}}.showCombatDialog;

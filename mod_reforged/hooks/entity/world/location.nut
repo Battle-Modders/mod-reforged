@@ -356,6 +356,7 @@
 		{
 			if (t.Script == "")
 				continue;
+
 			if (t.Variant != 0 && ::Const.DLC.Wildmen)
 				champions.push(t);
 			else
@@ -374,6 +375,7 @@
 		{
 			if (count <= 0)
 				continue;
+
 			groups.push({ VanillaIndex = groups.len(), Count = count, IsChampion = false, ID = id, Troop = null });
 			totalUnitCount += count;
 		}
