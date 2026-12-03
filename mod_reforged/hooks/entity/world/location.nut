@@ -23,10 +23,111 @@
 	}}.onDeserialize;
 
 	// Always show defenders when dev spawns info is turned on.
+	// During showCombatDialog scouting interception, also report true for hidden locations so vanilla's
+	// party loop does not break early; onBeforeCombatStarted/getTroops then supply only revealed intel.
 	q.isShowingDefenders = @(__original) { function isShowingDefenders()
 	{
-		return ::Reforged.Mod.ModSettings.getSetting("Dev_SpawnsInfo").getValue() ? true : __original();
+		if (::Reforged.Mod.ModSettings.getSetting("Dev_SpawnsInfo").getValue())
+			return true;
+
+		local ret = __original();
+		if (!ret && !::MSU.isNull(::World.State) && ::World.State.m.RF_CombatDialogScouting != null && !this.isAlliedWithPlayer())
+			return true;
+
+		return ret;
 	}}.isShowingDefenders;
+
+	q.onBeforeCombatStarted = @(__original) { function onBeforeCombatStarted()
+	{
+		local ctx = !::MSU.isNull(::World.State) ? ::World.State.m.RF_CombatDialogScouting : null;
+		if (ctx == null)
+			return __original();
+
+		// Check real visibility with interception paused so other hooks on isShowingDefenders() are respected
+		::World.State.m.RF_CombatDialogScouting = null;
+		local actuallyShowing = this.isShowingDefenders();
+		::World.State.m.RF_CombatDialogScouting = ctx;
+
+		if (actuallyShowing)
+		{
+			__original();
+			if (this.RF_hasFortifications())
+				ctx.HasVisibleFortifications = true;
+			return;
+		}
+
+		local id = this.getID();
+		local faction = ::World.FactionManager.getFaction(this.getFaction());
+		if (this.RF_isScoutingFactionRevealed() && faction != null)
+		{
+			__original();
+			ctx.HasScoutedLocation = true;
+
+			local scouted = this.RF_getScoutedTroops();
+			if (scouted.NumRevealed >= 1 && this.RF_hasFortifications())
+				ctx.HasVisibleFortifications = true;
+
+			if (this.m.Troops.len() != 0)
+				ctx.EnemyBanners.push(this.getBanner());
+
+			local revealedTroops = clone scouted.Champions;
+			foreach (g in scouted.EntityGroups)
+			{
+				for (local i = 0; i < g.Count; i++)
+					revealedTroops.push({ Script = "x", Variant = 0, ID = g.ID });
+			}
+
+			if (scouted.TotalTypes > 0 && (scouted.NumRevealed == 0 || scouted.NumRevealed < scouted.TotalTypes))
+			{
+				ctx.UnknownEntries.push({
+					Name = this.RF_getUnknownGarrisonText(faction, scouted.NumRevealed, scouted.UnrevealedUnitCount, true),
+					Icon = faction.RF_getScoutingIconName(),
+					Overlay = null
+				});
+
+				// Sentinel keeps vanilla's entities.len() > 0 when NumRevealed == 0 so vanilla preserves all banners
+				// while still letting vanilla's !listEntities check hide combatants in blind ambushes
+				if (revealedTroops.len() == 0)
+					revealedTroops.push({ Script = "x", Variant = 1, ID = 0, Name = "__RF_SENTINEL__" });
+			}
+
+			ctx.ScoutedTroops[id] <- revealedTroops;
+		}
+		else
+		{
+			// Unscouted hidden location sharing a fight with a scouted one: skip __original() so we don't spawn its defenders
+			ctx.ScoutedTroops[id] <- [];
+			ctx.UnknownEntries.push({
+				Name = "Unknown garrison",
+				Icon = "player_01_orientation",
+				Overlay = null
+			});
+		}
+	}}.onBeforeCombatStarted;
+
+	q.getTroops = @(__original) { function getTroops()
+	{
+		local ctx = !::MSU.isNull(::World.State) ? ::World.State.m.RF_CombatDialogScouting : null;
+		if (ctx != null)
+		{
+			local id = this.getID();
+			if (id in ctx.ScoutedTroops)
+				return ctx.ScoutedTroops[id];
+
+			// Before onBeforeCombatStarted() (vanilla's enemy-banner check), hide troops of unscouted hidden locations
+			// so their banner is not leaked when sharing a fight with a scouted location
+			if (!this.RF_isScoutingFactionRevealed())
+			{
+				::World.State.m.RF_CombatDialogScouting = null;
+				local actuallyShowing = this.isShowingDefenders();
+				::World.State.m.RF_CombatDialogScouting = ctx;
+				if (!actuallyShowing)
+					return [];
+			}
+		}
+
+		return __original();
+	}}.getTroops;
 
 	q.createDefenders = @(__original) { function createDefenders()
 	{
@@ -190,18 +291,6 @@
 		local loc = this.getCombatLocation();
 		return loc.Template[0] != null && loc.Fortification != 0 && !loc.ForceLineBattle;
 	}}.RF_hasFortifications;
-
-	// Ensures defenders are populated before reading m.Troops, mirroring vanilla's lazy-spawn and 10-day refresh rule
-	q.RF_ensureDefenders <- { function RF_ensureDefenders()
-	{
-		if (this.m.IsSpawningDefenders && this.m.DefenderSpawnList != null && this.m.Resources != 0)
-		{
-			if (!(this.m.Troops.len() != 0 && this.m.DefenderSpawnDay != 0 && ::World.getTime().Days - this.m.DefenderSpawnDay < 10))
-			{
-				this.createDefenders();
-			}
-		}
-	}}.RF_ensureDefenders;
 
 	// Only hostile, discovered, attackable locations that hide their defenders and have (or can spawn) troops can be scouted
 	q.RF_isScoutable <- { function RF_isScoutable()

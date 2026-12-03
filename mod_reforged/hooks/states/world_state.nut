@@ -1,4 +1,6 @@
 ::Reforged.HooksMod.hook("scripts/states/world_state", function(q) {
+	q.m.RF_CombatDialogScouting <- null;
+
 	q.onUpdate = @(__original) { function onUpdate()
 	{
 		__original();
@@ -70,25 +72,85 @@
 
 	q.showCombatDialog = @(__original) { function showCombatDialog( _isPlayerInitiated = true, _isCombatantsVisible = true, _allowFormationPicking = true, _properties = null, _pos = null )
 	{
-		// Mirror vanilla's condition for listing combatants; skip scripted combats (_properties != null) and blind ambushes
-		local listEntities = _isCombatantsVisible && (_isPlayerInitiated || ::World.Assets.getOrigin().getID() == "scenario.rangers" || (::Const.World.TerrainTypeLineBattle[this.m.Player.getTile().Type] && ::World.getTime().IsDaytime));
-		if (_properties != null || !listEntities)
+		if (_properties != null)
 			return __original(_isPlayerInitiated, _isCombatantsVisible, _allowFormationPicking, _properties, _pos);
 
 		local pos = _pos != null ? _pos : this.m.Player.getPos();
-		local scoutedData = this.RF_buildScoutedCombatDialogData(pos);
-		if (scoutedData == null || scoutedData.Entities.len() == 0)
+
+		// Only activate scouting interception when a scouted hidden-defender location can actually participate.
+		// Check unique locations first because vanilla isolates them before checking other parties.
+		local hasScoutedHiddenLocation = false;
+		local hasUniqueLocation = false;
+		local isScoutedHidden = @(_e) _e.isLocation() && _e.isAlive() && _e.isAttackable() && _e.getFaction() != 0 && _e.getVisibilityMult() != 0.0 && !_e.isAlliedWithPlayer() && !_e.isShowingDefenders() && _e.RF_isScoutingFactionRevealed();
+
+		foreach (e in ::World.getAllEntitiesAtPos(pos, ::Const.World.CombatSettings.CombatPlayerDistance))
+		{
+			if (e.isLocation() && e.isAlive() && e.isAttackable() && e.getFaction() != 0 && e.getVisibilityMult() != 0.0 && e.isLocationType(::Const.World.LocationType.Unique))
+			{
+				hasUniqueLocation = true;
+				hasScoutedHiddenLocation = isScoutedHidden(e);
+				break;
+			}
+		}
+
+		if (!hasUniqueLocation)
+		{
+			foreach (e in ::World.getAllEntitiesAtPos(pos, ::Const.World.CombatSettings.CombatPlayerDistance * 2.0))
+			{
+				if (isScoutedHidden(e))
+				{
+					hasScoutedHiddenLocation = true;
+					break;
+				}
+			}
+		}
+
+		if (!hasScoutedHiddenLocation)
 			return __original(_isPlayerInitiated, _isCombatantsVisible, _allowFormationPicking, _properties, _pos);
 
-		// Temporarily wrap CombatDialog.show so vanilla showCombatDialog still handles all setup (pausing, image,
-		// disengage rules, MenuStack), while substituting our scouted entities/banners and clearing vanilla's
-		// "no idea what you are up against" fallback text. Always restore original_show even if __original throws.
+		// Let vanilla handle party gathering, unique/ongoing-combat rules, banners, troop merging, formatting,
+		// and dialog setup while location hooks supply only scouted intel and collect unrevealed summaries.
+		local ctx = {
+			HasScoutedLocation = false,
+			HasVisibleFortifications = false,
+			ScoutedTroops = {},
+			EnemyBanners = [],
+			UnknownEntries = []
+		};
+		this.m.RF_CombatDialogScouting = ctx;
+
 		local dialog = this.m.CombatDialog;
 		local original_show = dialog.show;
 		local err = null;
 		dialog.show = function( _entities, _allyBanners, _enemyBanners, _allowDisengage, _allowFormationPicking, _text, _image, _disengageText = "Cancel" )
 		{
-			return original_show.call(this, scoutedData.Entities, scoutedData.AllyBanners, scoutedData.EnemyBanners, _allowDisengage, _allowFormationPicking, "", _image, _disengageText);
+			// If _text is non-empty, vanilla hid combatants (e.g. blind ambush or _isCombatantsVisible == false)
+			if (!ctx.HasScoutedLocation || _text != "")
+				return original_show.call(this, _entities, _allyBanners, _enemyBanners, _allowDisengage, _allowFormationPicking, _text, _image, _disengageText);
+
+			// Strip sentinel rows used to prevent vanilla's entities.len() == 0 banner wipe when NumRevealed == 0,
+			// and reconcile the Fortifications row with locations whose fortifications should actually be shown.
+			local entities = _entities.filter(@(_, _e) _e.Name != "__RF_SENTINEL__" && (ctx.HasVisibleFortifications || _e.Name != "Fortifications"));
+			if (ctx.HasVisibleFortifications && (entities.len() == 0 || entities[0].Name != "Fortifications"))
+				entities.insert(0, { Name = "Fortifications", Icon = "palisade_01_orientation", Overlay = null });
+
+			// WorldCombatDialog JS renders at most 7 rows (i <= 6); keep UnknownEntries visible at the end if truncated
+			if (ctx.UnknownEntries.len() != 0)
+			{
+				local maxRows = 7;
+				if (entities.len() + ctx.UnknownEntries.len() > maxRows)
+					entities = entities.slice(0, ::Math.max(0, maxRows - ctx.UnknownEntries.len()));
+				entities.extend(ctx.UnknownEntries);
+			}
+
+			local enemyBanners = clone _enemyBanners;
+			foreach (b in ctx.EnemyBanners)
+			{
+				if (enemyBanners.find(b) == null)
+					enemyBanners.push(b);
+			}
+
+			return original_show.call(this, entities, _allyBanners, enemyBanners, _allowDisengage, _allowFormationPicking, "", _image, _disengageText);
 		};
 
 		try
@@ -101,149 +163,8 @@
 		}
 
 		dialog.show = original_show;
+		this.m.RF_CombatDialogScouting = null;
 		if (err != null)
 			throw err;
 	}}.showCombatDialog;
-
-	// Builds combat dialog entities and banners when at least one hidden-defender location at _pos has been scouted.
-	// Returns null if no scouted hidden-defender location is involved so vanilla showCombatDialog runs unchanged.
-	q.RF_buildScoutedCombatDialogData <- { function RF_buildScoutedCombatDialogData( _pos )
-	{
-		local parties = ::World.getAllEntitiesAtPos(_pos, ::Const.World.CombatSettings.CombatPlayerDistance);
-		if (parties.len() <= 1)
-			return null;
-
-		local isValidCombatParty = @(_p) _p.isAlive() && !_p.isPlayerControlled() && _p.isAttackable() && _p.getFaction() != 0 && _p.getVisibilityMult() != 0.0;
-
-		// Mirror vanilla's combat-party gathering: unique locations fight alone, and joining an ongoing combat doubles the pull radius
-		local isAtUniqueLocation = false;
-		foreach (party in parties)
-		{
-			if (!isValidCombatParty(party))
-				continue;
-
-			if (party.isLocation() && party.isLocationType(::Const.World.LocationType.Unique))
-			{
-				isAtUniqueLocation = true;
-				break;
-			}
-
-			if (party.isInCombat())
-			{
-				parties = ::World.getAllEntitiesAtPos(_pos, ::Const.World.CombatSettings.CombatPlayerDistance * 2.0);
-				break;
-			}
-		}
-
-		// Filter to participating parties once, respecting unique-location isolation
-		local activeParties = parties.filter(@(_, _p) isValidCombatParty(_p) && (!isAtUniqueLocation || (_p.isLocation() && _p.isLocationType(::Const.World.LocationType.Unique))));
-
-		local hasScoutedHiddenLocation = false;
-		foreach (party in activeParties)
-		{
-			if (party.isLocation() && !party.isAlliedWithPlayer() && !party.isShowingDefenders() && party.RF_isScoutingFactionRevealed())
-			{
-				hasScoutedHiddenLocation = true;
-				break;
-			}
-		}
-
-		if (!hasScoutedHiddenLocation)
-			return null;
-
-		local entities = [];
-		local allyBanners = [::World.Assets.getBanner()];
-		local enemyBanners = [];
-		local champions = [];
-		local entityTypes = array(::Const.EntityType.len(), 0);
-		local unknownEntries = [];
-		local hasFortifications = false;
-
-		foreach (party in activeParties)
-		{
-			if (party.isAlliedWithPlayer())
-			{
-				if (party.getTroops().len() != 0 && allyBanners.find(party.getBanner()) == null)
-					allyBanners.push(party.getBanner());
-				continue;
-			}
-
-			if (party.isLocation() && !party.isShowingDefenders())
-			{
-				party.RF_ensureDefenders();
-				local faction = ::World.FactionManager.getFaction(party.getFaction());
-				if (party.RF_isScoutingFactionRevealed() && faction != null)
-				{
-					local scouted = party.RF_getScoutedTroops();
-					if (scouted.NumRevealed >= 1 && party.RF_hasFortifications())
-						hasFortifications = true;
-
-					if (party.getTroops().len() != 0 && enemyBanners.find(party.getBanner()) == null)
-						enemyBanners.push(party.getBanner());
-
-					champions.extend(scouted.Champions);
-					foreach (g in scouted.EntityGroups)
-						entityTypes[g.ID] += g.Count;
-
-					if (scouted.NumRevealed == 0 || scouted.NumRevealed < scouted.TotalTypes)
-					{
-						unknownEntries.push({
-							Name = party.RF_getUnknownGarrisonText(faction, scouted.NumRevealed, scouted.UnrevealedUnitCount, true),
-							Icon = faction.RF_getScoutingIconName(),
-							Overlay = null
-						});
-					}
-				}
-				else
-				{
-					unknownEntries.push({
-						Name = "Unknown garrison",
-						Icon = "player_01_orientation",
-						Overlay = null
-					});
-				}
-				continue;
-			}
-
-			if (party.isLocation() && party.RF_hasFortifications())
-				hasFortifications = true;
-
-			if (party.getTroops().len() != 0 && enemyBanners.find(party.getBanner()) == null)
-				enemyBanners.push(party.getBanner());
-
-			foreach (t in party.getTroops())
-			{
-				if (t.Script == "")
-					continue;
-				if (t.Variant != 0 && ::Const.DLC.Wildmen)
-					champions.push(t);
-				else
-					++entityTypes[t.ID];
-			}
-		}
-
-		if (hasFortifications)
-			entities.push({ Name = "Fortifications", Icon = "palisade_01_orientation", Overlay = null });
-
-		foreach (c in champions)
-			entities.push({ Name = c.Name, Icon = ::Const.EntityIcon[c.ID], Overlay = "icons/miniboss.png" });
-
-		foreach (id, count in entityTypes)
-		{
-			if (count > 0)
-				entities.push({ Name = ::Reforged.Text.getEntityCountText(id, count), Icon = ::Const.EntityIcon[id], Overlay = null });
-		}
-
-		// WorldCombatDialog JS renders at most 7 rows (i <= 6); keep unknownEntries visible at the end if truncated
-		local maxRows = 7;
-		if (unknownEntries.len() != 0 && entities.len() + unknownEntries.len() > maxRows)
-			entities = entities.slice(0, ::Math.max(0, maxRows - unknownEntries.len()));
-		entities.extend(unknownEntries);
-
-		return {
-			Entities = entities,
-			AllyBanners = allyBanners,
-			EnemyBanners = enemyBanners
-		};
-	}}.RF_buildScoutedCombatDialogData;
 });
