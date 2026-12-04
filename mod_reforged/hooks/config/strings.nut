@@ -1224,7 +1224,7 @@ local vanillaDescriptions = [
 			Description = [
 				"Skills build up " + ::MSU.Text.colorPositive("20%") + " less [Fatigue|Concept.Fatigue]. [$ $|Skill+lunge_skill] and [$ $|Skill+skewer_skill] gain " + ::MSU.Text.colorPositive("+10%") + " chance to hit.",
 				"The Damage Type requirement from [$ $|Skill+rf_passing_step_skill] is removed.",
-				"Gain [$ $|Skill+perforate_skill] skill."
+				"Gain the [$ $|Skill+perforate_skill] skill."
 			]
 		}]
 	}),
