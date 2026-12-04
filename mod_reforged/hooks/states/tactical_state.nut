@@ -39,8 +39,8 @@
 		{
 			foreach (p in ::Tactical.State.getStrategicProperties().Parties)
 			{
-				// Only hide the music when fighting locations which hide their defenders
-				if (!p.isLocation() || p.isShowingDefenders() || p.isAlliedWithPlayer())
+				// Only hide the music when fighting unscouted locations which hide their defenders
+				if (!p.isLocation() || p.isShowingDefenders() || p.isAlliedWithPlayer() || p.RF_isScoutingFactionRevealed())
 					continue;
 
 				// We overwrite the vanilla setTrackList call by calling it again with our neutral track list.

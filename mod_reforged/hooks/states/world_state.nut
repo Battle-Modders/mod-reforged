@@ -1,4 +1,29 @@
 ::Reforged.HooksMod.hook("scripts/states/world_state", function(q) {
+	// Set only while showCombatDialog() runs: { Revealed = { location ID -> location shown through scouting } }.
+	// The location hooks (isShowingDefenders, getTroops, onBeforeCombatStarted) use it so vanilla's showCombatDialog
+	// gathers, merges and formats the troops while only seeing what was scouted.
+	q.m.RF_CombatDialogScouting <- null;
+
+	q.onUpdate = @(__original) { function onUpdate()
+	{
+		__original();
+		::Reforged.ScoutingOverlay.onFrame();
+	}}.onUpdate;
+
+	q.onHide = @(__original) { function onHide()
+	{
+		// Clear overlay bars when leaving the world map (e.g. entering tactical combat or main menu)
+		::Reforged.ScoutingOverlay.clear();
+		__original();
+	}}.onHide;
+
+	q.onFinish = @(__original) { function onFinish()
+	{
+		// Reset cached overlay state when tearing down the campaign world
+		::Reforged.ScoutingOverlay.reset();
+		__original();
+	}}.onFinish;
+
 	q.startNewCampaign = @(__original) { function startNewCampaign()
 	{
 		__original();
@@ -47,4 +72,67 @@
 
 		return ret;
 	}}.onMouseInput;
+
+	// Lets vanilla list the scouted troops of a location that hides its defenders instead of showing
+	// "You can't make out who you'll be facing". See the location hooks for how the context is used.
+	q.showCombatDialog = @(__original) { function showCombatDialog( _isPlayerInitiated = true, _isCombatantsVisible = true, _allowFormationPicking = true, _properties = null, _pos = null )
+	{
+		if (_properties != null)
+			return __original(_isPlayerInitiated, _isCombatantsVisible, _allowFormationPicking, _properties, _pos);
+
+		local ctx = { Revealed = {} };
+		this.m.RF_CombatDialogScouting = ctx;
+
+		// Temporarily wrap this dialog's show() so the rows are fixed up before anything else sees them,
+		// including other mods' hooks on world_combat_dialog.show(). Restored below even if __original throws.
+		local dialog = this.m.CombatDialog;
+		local original_show = dialog.show;
+		local err = null;
+		dialog.show = function( _entities, _allyBanners, _enemyBanners, _allowDisengage, _allowFormationPicking, _text, _image, _disengageText = "Cancel" )
+		{
+			// A non-empty _text means vanilla hid the combatants (e.g. an ambush), so there is nothing to add
+			if (ctx.Revealed.len() == 0 || _text != "")
+				return original_show.call(this, _entities, _allyBanners, _enemyBanners, _allowDisengage, _allowFormationPicking, _text, _image, _disengageText);
+
+			// Drop the placeholder row of locations without revealed troops (see location.getTroops())
+			local entities = _entities.filter(@(_, _e) _e.Name != "__RF_SENTINEL__");
+
+			local unknownEntries = [];
+			foreach (location in ctx.Revealed)
+			{
+				local revealed = location.RF_getScoutedTroops();
+				if (revealed.NumRevealed < revealed.TotalTypes)
+				{
+					local faction = ::World.FactionManager.getFaction(location.getFaction());
+					unknownEntries.push({
+						Name = location.RF_getUnknownGarrisonText(faction, revealed.UnrevealedUnitCount, true),
+						Icon = faction.RF_getScoutingIconName(),
+						Overlay = null
+					});
+				}
+			}
+
+			// WorldCombatDialog JS renders at most 7 rows; keep the unknown rows visible at the end
+			local maxRows = 7;
+			if (entities.len() + unknownEntries.len() > maxRows)
+				entities = entities.slice(0, ::Math.max(0, maxRows - unknownEntries.len()));
+			entities.extend(unknownEntries);
+
+			return original_show.call(this, entities, _allyBanners, _enemyBanners, _allowDisengage, _allowFormationPicking, _text, _image, _disengageText);
+		};
+
+		try
+		{
+			__original(_isPlayerInitiated, _isCombatantsVisible, _allowFormationPicking, _properties, _pos);
+		}
+		catch (_e)
+		{
+			err = _e;
+		}
+
+		dialog.show = original_show;
+		this.m.RF_CombatDialogScouting = null;
+		if (err != null)
+			throw err;
+	}}.showCombatDialog;
 });
