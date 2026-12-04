@@ -20,6 +20,7 @@
 	[1, "scripts/items/helmets/marauder_helmet_with_rusty_mail"],
 	[1, "scripts/items/helmets/marauder_helmet_with_rusty_mail_cloth"],
 	[0.5, "scripts/items/helmets/closed_flat_top_with_neckguard"],
+	[1, "scripts/items/helmets/kettle_hat_with_rusty_mail"],
 	[1, "scripts/items/helmets/marauder_helmet_with_closed_mail"],
 	[0.5, "scripts/items/helmets/flat_top_with_rusty_mail"]
 ]);
