@@ -72,17 +72,16 @@
 		return info != null && "NameSingular" in info ? info.NameSingular : null;
 	}}.RF_getScoutingNameSingular;
 
-	q.RF_getScoutingIcon <- { function RF_getScoutingIcon()
-	{
-		local info = this.getType() in ::Reforged.Config.Scouting.FactionInfo ? ::Reforged.Config.Scouting.FactionInfo[this.getType()] : null;
-		return info != null && "Icon" in info ? info.Icon : "ui/orientation/player_01_orientation.png";
-	}}.RF_getScoutingIcon;
-
-	// Bare icon filename without directory or extension (used by WorldCombatDialog)
+	// Bare icon name without directory or extension, as WorldCombatDialog rows use it
 	q.RF_getScoutingIconName <- { function RF_getScoutingIconName()
 	{
-		local file = ::split(this.RF_getScoutingIcon(), "/").top();
-		local dot = file.find(".");
-		return dot != null ? file.slice(0, dot) : file;
+		local info = this.getType() in ::Reforged.Config.Scouting.FactionInfo ? ::Reforged.Config.Scouting.FactionInfo[this.getType()] : null;
+		return info != null && "Icon" in info ? info.Icon : "player_01_orientation";
 	}}.RF_getScoutingIconName;
+
+	// Icon path for tooltips
+	q.RF_getScoutingIcon <- { function RF_getScoutingIcon()
+	{
+		return "ui/orientation/" + this.RF_getScoutingIconName() + ".png";
+	}}.RF_getScoutingIcon;
 });

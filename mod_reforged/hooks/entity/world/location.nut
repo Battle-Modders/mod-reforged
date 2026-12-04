@@ -1,7 +1,4 @@
 ::Reforged.HooksMod.hook("scripts/entity/world/location", function(q) {
-	// Tracks the last DefenderSpawnList used to generate troops so createDefenders() can detect if a contract/event swapped it
-	q.m.RF_LastDefenderSpawnList <- null;
-
 	q.setBanner = @(__original) { function setBanner( _banner )
 	{
 		__original(_banner);
@@ -18,64 +15,61 @@
 	{
 		__original(_in);
 		this.adjustBannerOffset();	// onAfterInit is called before deserialization, so we need this adjustment to catch all deserialized locations too
-		// Seed last spawn list on load so a subsequent swap (e.g. by a contract) is detected by createDefenders()
-		this.m.RF_LastDefenderSpawnList = this.m.DefenderSpawnList;
 	}}.onDeserialize;
 
 	// Always show defenders when dev spawns info is turned on.
-	// During world_state.showCombatDialog() scouting interception, also report true for hostile hidden locations
-	// so vanilla's party loop does not break early; onBeforeCombatStarted and getTroops then restrict output to revealed intel.
+	// While world_state.showCombatDialog() runs, a location whose faction was scouted also shows its defenders, so vanilla
+	// lists it instead of hiding the whole fight; getTroops() then hands vanilla only the revealed troops.
+	// Vanilla calls this before any getTroops() or onBeforeCombatStarted() of a party, so this is where such a location is recorded.
 	q.isShowingDefenders = @(__original) { function isShowingDefenders()
 	{
-		if (::Reforged.Mod.ModSettings.getSetting("Dev_SpawnsInfo").getValue())
+		if (::Reforged.Mod.ModSettings.getSetting("Dev_SpawnsInfo").getValue() || __original())
 			return true;
 
-		local ret = __original();
-		if (!ret && !::MSU.isNull(::World.State) && ::World.State.m.RF_CombatDialogScouting != null && !this.isAlliedWithPlayer())
+		local ctx = this.RF_getCombatDialogScouting();
+		if (ctx == null)
+			return false;
+
+		if (this.getID() in ctx.Revealed)
 			return true;
 
-		return ret;
+		if (this.isAlliedWithPlayer() || !this.RF_isScoutingFactionRevealed() || ::World.FactionManager.getFaction(this.getFaction()) == null)
+			return false;
+
+		// Respawn stale or missing defenders the way vanilla does when the location becomes visible. This must happen
+		// before the location is recorded: vanilla's addTroop() pushes into getTroops(), which returns a copy afterwards.
+		if (this.m.Resources != 0)
+			this.onVisibleToPlayer();
+
+		if (this.m.Troops.len() == 0)
+			return false;
+
+		ctx.Revealed[this.getID()] <- this;
+		return true;
 	}}.isShowingDefenders;
 
-	// During showCombatDialog() scouting interception, vanilla calls getTroops() twice per enemy location:
-	//   1) Before onBeforeCombatStarted() for the enemy-banner check (hide unscouted hidden locations so they don't leak banners)
-	//   2) After onBeforeCombatStarted() for troop counting (return the revealed subset staged in ctx.ScoutedTroops)
-	// While onBeforeCombatStarted() is running (BeforeCombatDepth > 0), always return the real writable troop array.
 	q.getTroops = @(__original) { function getTroops()
 	{
-		local ctx = !::MSU.isNull(::World.State) ? ::World.State.m.RF_CombatDialogScouting : null;
-		if (ctx != null && ctx.BeforeCombatDepth == 0)
-		{
-			local id = this.getID();
-			if (id in ctx.ScoutedTroops)
-				return ctx.ScoutedTroops[id];
+		local ctx = this.RF_getCombatDialogScouting();
+		if (ctx == null || !(this.getID() in ctx.Revealed))
+			return __original();
 
-			if (!this.RF_isScoutingFactionRevealed())
-			{
-				::World.State.m.RF_CombatDialogScouting = null;
-				local actuallyShowing = this.isShowingDefenders();
-				::World.State.m.RF_CombatDialogScouting = ctx;
-				if (!actuallyShowing)
-					return [];
-			}
-		}
+		local troops = this.RF_getScoutedTroops().Troops;
+		// With no revealed troop vanilla would drop all banners and show "You can't make out who you'll be facing".
+		// This placeholder keeps the list non-empty; world_state.showCombatDialog() removes its row again.
+		if (troops.len() == 0)
+			troops.push({ Script = "__RF_SENTINEL__", Variant = 1, ID = 0, Name = "__RF_SENTINEL__" });
 
-		return __original();
+		return troops;
 	}}.getTroops;
 
 	q.createDefenders = @(__original) { function createDefenders()
 	{
 		local hadTroops = this.m.Troops.len() != 0;
-		local spawnListChanged = this.m.RF_LastDefenderSpawnList != null && this.m.RF_LastDefenderSpawnList != this.m.DefenderSpawnList;
 		__original();
-		this.m.RF_LastDefenderSpawnList = this.m.DefenderSpawnList;
-
-		// Only reset garrison scouting when existing defenders are replaced (not on initial lazy spawn).
-		// Keep garrison intel if the player is watching nearby unless the spawn list itself was changed (e.g. by a contract).
-		if (hadTroops && (!this.RF_isPlayerNearby() || spawnListChanged))
-		{
+		// Regenerated defenders invalidate garrison intel (but not on the initial spawn), unless the player is watching nearby
+		if (hadTroops && !this.RF_isPlayerNearby())
 			this.RF_resetGarrisonScouting();
-		}
 	}}.createDefenders;
 
 	q.setFaction = @(__original) { function setFaction( _f )
@@ -117,59 +111,43 @@
 
 		if (this.RF_isScoutingFactionRevealed() && faction != null)
 		{
-			local scouted = this.RF_getScoutedTroops();
-			local garrisonEntries = [];
+			local revealed = this.RF_getScoutedTroops();
+			// Vanilla's own rows for the revealed troops
+			local garrisonEntries = this.RF_getTroopCompositionOf(revealed.Troops);
 
-			foreach (c in scouted.Champions)
-			{
-				garrisonEntries.push({
-					id = 20,
-					type = "text",
-					icon = "ui/orientation/" + ::Const.EntityIcon[c.ID] + ".png",
-					text = c.Name
-				});
-			}
-
-			foreach (g in scouted.EntityGroups)
-			{
-				garrisonEntries.push({
-					id = 20,
-					type = "text",
-					icon = "ui/orientation/" + ::Const.EntityIcon[g.ID] + ".png",
-					text = ::Reforged.Text.getEntityCountText(g.ID, g.Count)
-				});
-			}
-
-			if (scouted.NumRevealed == 0 || scouted.NumRevealed < scouted.TotalTypes)
+			if (revealed.NumRevealed < revealed.TotalTypes)
 			{
 				garrisonEntries.push({
 					id = 20,
 					type = "text",
 					icon = faction.RF_getScoutingIcon(),
-					text = this.RF_getUnknownGarrisonText(faction, scouted.NumRevealed, scouted.UnrevealedUnitCount)
+					text = this.RF_getUnknownGarrisonText(faction, revealed.UnrevealedUnitCount)
 				});
 			}
 
 			// Replace vanilla's "Unknown garrison" entry in-place to preserve tooltip ordering;
 			// fall back to appending if another hook removed or altered it
-			local replaced = false;
-			foreach (i, entry in ret)
+			if (garrisonEntries.len() != 0)
 			{
-				if (entry.id == 20 && entry.type == "text" && entry.text == "Unknown garrison")
+				local replaced = false;
+				foreach (i, entry in ret)
 				{
-					ret.remove(i);
-					for (local j = garrisonEntries.len() - 1; j >= 0; j--)
-						ret.insert(i, garrisonEntries[j]);
-					replaced = true;
-					break;
+					if (entry.id == 20 && entry.type == "text" && entry.text == "Unknown garrison")
+					{
+						ret.remove(i);
+						for (local j = garrisonEntries.len() - 1; j >= 0; j--)
+							ret.insert(i, garrisonEntries[j]);
+						replaced = true;
+						break;
+					}
 				}
+
+				if (!replaced)
+					ret.extend(garrisonEntries);
 			}
 
-			if (!replaced)
-				ret.extend(garrisonEntries);
-
-			// Reveal fortifications along with the first unit's revelation
-			if (scouted.NumRevealed >= 1 && this.RF_hasFortifications())
+			// Fortifications are revealed together with the faction
+			if (this.RF_hasFortifications())
 			{
 				ret.push({
 					id = 20,
@@ -371,91 +349,99 @@
 		}
 	}}.RF_updateScouting;
 
+	// Splits the garrison into groups the way vanilla lists it (one per champion, one per other entity type) and reveals
+	// as many groups as the garrison score allows: largest group first, champions last, vanilla order on ties.
+	// Troops holds the actual entries of m.Troops that belong to revealed groups, in their original order.
 	q.RF_getScoutedTroops <- { function RF_getScoutedTroops()
 	{
-		local champions = [];
-		local entityTypes = array(::Const.EntityType.len(), 0);
+		local isChampion = @(_t) _t.Variant != 0 && ::Const.DLC.Wildmen;
+
+		// Groups in vanilla display order (champions first, then EntityType index ascending)
+		local groups = [];
+		local typeCounts = array(::Const.EntityType.len(), 0);
 		foreach (t in this.m.Troops)
 		{
 			if (t.Script == "")
 				continue;
 
-			if (t.Variant != 0 && ::Const.DLC.Wildmen)
-				champions.push(t);
+			if (isChampion(t))
+				groups.push({ VanillaIndex = groups.len(), Count = 1, ID = t.ID, Champion = t });
 			else
-				++entityTypes[t.ID];
+				++typeCounts[t.ID];
 		}
-
-		// Build groups in vanilla display order (champions first, then EntityType index ascending)
-		local groups = [];
-		local totalUnitCount = 0;
-		foreach (c in champions)
+		foreach (id, count in typeCounts)
 		{
-			groups.push({ VanillaIndex = groups.len(), Count = 1, IsChampion = true, ID = c.ID, Troop = c });
-			++totalUnitCount;
-		}
-		foreach (id, count in entityTypes)
-		{
-			if (count <= 0)
-				continue;
-
-			groups.push({ VanillaIndex = groups.len(), Count = count, IsChampion = false, ID = id, Troop = null });
-			totalUnitCount += count;
+			if (count != 0)
+				groups.push({ VanillaIndex = groups.len(), Count = count, ID = id, Champion = null });
 		}
 
 		local totalTypes = groups.len();
 		local garrisonScore = this.RF_getScoutingScoreGarrison();
-		local numRevealed = totalTypes == 0 ? 0 : (garrisonScore >= 100.0 ? totalTypes : ::Reforged.Math.clamp(::Math.floor(totalTypes * (garrisonScore / 100.0)).tointeger(), 0, totalTypes));
+		local numRevealed = garrisonScore >= 100.0 ? totalTypes : ::Reforged.Math.clamp(::Math.floor(totalTypes * (garrisonScore / 100.0)).tointeger(), 0, totalTypes);
+
+		groups.sort(function( _a, _b ) {
+			if (_a.Count != _b.Count)
+				return _b.Count <=> _a.Count;
+			if ((_a.Champion != null) != (_b.Champion != null))
+				return (_a.Champion != null ? 1 : 0) <=> (_b.Champion != null ? 1 : 0);
+			return _a.VanillaIndex <=> _b.VanillaIndex;
+		});
 
 		local revealedChampions = [];
-		local revealedEntityGroups = [];
-		local revealedUnitCount = 0;
-
-		if (numRevealed > 0)
+		local revealedTypes = {};
+		local unrevealedUnitCount = 0;
+		foreach (i, g in groups)
 		{
-			// Reveal largest count first, non-champions before champions, vanilla order tie-break
-			groups.sort(function( _a, _b ) {
-				if (_a.Count != _b.Count)
-					return _b.Count <=> _a.Count;
-				if (_a.IsChampion != _b.IsChampion)
-					return (_a.IsChampion ? 1 : 0) <=> (_b.IsChampion ? 1 : 0);
-				return _a.VanillaIndex <=> _b.VanillaIndex;
-			});
-
-			// Take the top numRevealed groups, then restore vanilla display order for presentation
-			local revealed = groups.slice(0, numRevealed);
-			revealed.sort(@(_a, _b) _a.VanillaIndex <=> _b.VanillaIndex);
-
-			foreach (g in revealed)
-			{
-				revealedUnitCount += g.Count;
-				if (g.IsChampion)
-					revealedChampions.push(g.Troop);
-				else
-					revealedEntityGroups.push({ ID = g.ID, Count = g.Count });
-			}
+			if (i >= numRevealed)
+				unrevealedUnitCount += g.Count;
+			else if (g.Champion != null)
+				revealedChampions.push(g.Champion);
+			else
+				revealedTypes[g.ID] <- true;
 		}
 
 		return {
-			Champions = revealedChampions,
-			EntityGroups = revealedEntityGroups,
+			Troops = this.m.Troops.filter(@(_, _t) _t.Script != "" && (isChampion(_t) ? revealedChampions.find(_t) != null : _t.ID in revealedTypes)),
 			NumRevealed = numRevealed,
 			TotalTypes = totalTypes,
-			UnrevealedUnitCount = totalUnitCount - revealedUnitCount
+			UnrevealedUnitCount = unrevealedUnitCount
 		};
 	}}.RF_getScoutedTroops;
 
-	// Formats the summary line for unrevealed defenders of a faction-revealed location.
+	// Vanilla's tooltip rows (getTroopComposition()) for a subset of this location's troops
+	q.RF_getTroopCompositionOf <- { function RF_getTroopCompositionOf( _troops )
+	{
+		if (_troops.len() == 0)
+			return [];
+
+		local troops = this.m.Troops;
+		this.m.Troops = _troops;
+		try
+		{
+			local ret = this.getTroopComposition();
+			this.m.Troops = troops;
+			return ret;
+		}
+		catch (_e)
+		{
+			this.m.Troops = troops;
+			throw _e;
+		}
+	}}.RF_getTroopCompositionOf;
+
+	// The context world_state.showCombatDialog() sets while vanilla builds the combat dialog, or null
+	q.RF_getCombatDialogScouting <- { function RF_getCombatDialogScouting()
+	{
+		return ::MSU.isNull(::World.State) ? null : ::World.State.m.RF_CombatDialogScouting;
+	}}.RF_getCombatDialogScouting;
+
+	// Formats the summary line for unrevealed defenders of a faction-revealed location, e.g. "Many unknown Brigands".
 	// _useHTML switches between MSU tooltip BBCode (location tooltip) and raw HTML (WorldCombatDialog).
-	q.RF_getUnknownGarrisonText <- { function RF_getUnknownGarrisonText( _faction, _numRevealed, _unrevealedUnitCount, _useHTML = false )
+	q.RF_getUnknownGarrisonText <- { function RF_getUnknownGarrisonText( _faction, _unrevealedUnitCount, _useHTML = false )
 	{
 		local colorNeg = _useHTML
 			? @(_s) format("<span style=\"color:%s\">%s</span>", ::Const.UI.Color.NegativeValue, _s)
 			: @(_s) ::MSU.Text.colorNegative(_s);
-
-		// Instead of showing "unknown garrison" we show the amount of troops e.g. "Many unknown Brigands".
-		// if (_numRevealed == 0)
-		// 	return colorNeg("Unknown garrison") + " of " + _faction.RF_getScoutingName();
 
 		// Factions with a unit noun (e.g. "Bandit"/"Bandits") read "An unknown Bandit";
 		// named factions without one (e.g. noble houses) fall back to "An unknown unit of <FactionName>".
@@ -474,92 +460,19 @@
 	}}.RF_getUnknownGarrisonText;
 });
 
-// Hook the entire location tree in the Late bucket so subclasses that override onBeforeCombatStarted()
-// (e.g. black_monolith_location adding reinforcements after calling this.location.onBeforeCombatStarted())
-// keep getTroops() authoritative during defender preparation and stage scouted preview troops only after
-// all subclass preparation has finished.
+// Vanilla's showCombatDialog() never prepares a location that hides its defenders. Keep it that way for locations shown
+// through scouting: preparing spawns or adds troops (e.g. Reforged's Black Monolith adds reinforcements on every call),
+// and vanilla prepares the location again when the combat actually starts.
+// Hooked over the whole tree in the Late bucket so this also wraps subclasses that override onBeforeCombatStarted().
 ::Reforged.QueueBucket.Late.push(function() {
 	::Reforged.HooksMod.hookTree("scripts/entity/world/location", function(q) {
 		q.onBeforeCombatStarted = @(__original) { function onBeforeCombatStarted()
 		{
-			local ctx = !::MSU.isNull(::World.State) ? ::World.State.m.RF_CombatDialogScouting : null;
-			if (ctx == null || ctx.BeforeCombatDepth > 0)
-				return __original();
-
-			// Check real visibility with interception paused so other hooks on isShowingDefenders() are respected
-			::World.State.m.RF_CombatDialogScouting = null;
-			local actuallyShowing = this.isShowingDefenders();
-			::World.State.m.RF_CombatDialogScouting = ctx;
-
-			local id = this.getID();
-			local faction = ::World.FactionManager.getFaction(this.getFaction());
-			if (!actuallyShowing && (!this.RF_isScoutingFactionRevealed() || faction == null))
-			{
-				// Unscouted hidden location sharing a fight with a scouted one: skip __original() so we don't spawn its defenders
-				ctx.ScoutedTroops[id] <- [];
-				ctx.UnknownEntries.push({
-					Name = "Unknown garrison",
-					Icon = "player_01_orientation",
-					Overlay = null
-				});
+			local ctx = this.RF_getCombatDialogScouting();
+			if (ctx != null && this.getID() in ctx.Revealed)
 				return;
-			}
 
-			++ctx.BeforeCombatDepth;
-			local err = null;
-			try
-			{
-				__original();
-			}
-			catch (_e)
-			{
-				err = _e;
-			}
-			--ctx.BeforeCombatDepth;
-			if (err != null)
-				throw err;
-
-			if (actuallyShowing)
-			{
-				if (this.RF_hasFortifications())
-					ctx.HasVisibleFortifications = true;
-				return;
-			}
-
-			ctx.HasScoutedLocation = true;
-
-			local scouted = this.RF_getScoutedTroops();
-			if (scouted.NumRevealed >= 1 && this.RF_hasFortifications())
-				ctx.HasVisibleFortifications = true;
-
-			// Record banner after __original() in case m.Troops was still empty during vanilla's earlier banner check
-			if (this.m.Troops.len() != 0)
-				ctx.EnemyBanners.push(this.getBanner());
-
-			// Vanilla's combat-dialog troop loop only reads Script, Variant, ID (and Name for champions),
-			// so lightweight stubs are enough to feed revealed non-champion counts into vanilla's aggregator.
-			local revealedTroops = clone scouted.Champions;
-			foreach (g in scouted.EntityGroups)
-			{
-				for (local i = 0; i < g.Count; i++)
-					revealedTroops.push({ Script = "x", Variant = 0, ID = g.ID });
-			}
-
-			if (scouted.TotalTypes > 0 && (scouted.NumRevealed == 0 || scouted.NumRevealed < scouted.TotalTypes))
-			{
-				ctx.UnknownEntries.push({
-					Name = this.RF_getUnknownGarrisonText(faction, scouted.NumRevealed, scouted.UnrevealedUnitCount, true),
-					Icon = faction.RF_getScoutingIconName(),
-					Overlay = null
-				});
-
-				// Sentinel champion keeps vanilla's entities.len() > 0 when NumRevealed == 0 so vanilla preserves
-				// all banners while still letting vanilla's !listEntities check hide combatants in blind ambushes
-				if (revealedTroops.len() == 0)
-					revealedTroops.push({ Script = "x", Variant = 1, ID = 0, Name = "__RF_SENTINEL__" });
-			}
-
-			ctx.ScoutedTroops[id] <- revealedTroops;
+			return __original();
 		}}.onBeforeCombatStarted;
 	});
 });

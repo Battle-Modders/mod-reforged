@@ -208,7 +208,7 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 
 		local ttFaction = loc.getTooltip();
 		local faction = ::World.FactionManager.getFaction(loc.getFaction());
-		local expectedFactionText = loc.RF_getUnknownGarrisonText(faction, 0, loc.RF_getScoutedTroops().UnrevealedUnitCount);
+		local expectedFactionText = loc.RF_getUnknownGarrisonText(faction, loc.RF_getScoutedTroops().UnrevealedUnitCount);
 		local factionEntry = findTooltipEntry(ttFaction, expectedFactionText);
 		::BBTest.assert(factionEntry != null, "tooltip should show negative-colored unknown Orcs count: " + expectedFactionText);
 		::BBTest.assertEq("ui/orientation/orc_02_orientation.png", factionEntry.icon);
@@ -287,11 +287,11 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		loc.getFlags().set("RF_ScoutingScoreFaction", 100.0);
 		loc.getFlags().set("RF_ScoutingFactionRevealed", true);
 
-		// 24%: 0 of 4 revealed (13 total unrevealed), fortifications still hidden
+		// 24%: 0 of 4 revealed (13 total unrevealed), fortifications already revealed with the faction
 		loc.getFlags().set("RF_ScoutingScoreGarrison", 24.0);
 		local tt24 = loc.getTooltip();
 		::BBTest.assert(hasTooltipText(tt24, ::MSU.Text.colorNegative(::Reforged.Text.getEngageEnemyNumber(13) + " unknown") + " Orcs"), "at 24% no units should be revealed");
-		::BBTest.assert(!hasTooltipText(tt24, "This location has fortifications"), "fortifications should be hidden before first unit reveal");
+		::BBTest.assert(hasTooltipText(tt24, "This location has fortifications"), "fortifications should reveal along with the faction");
 
 		// 25%: 1 of 4 revealed (6 OrcWarriors); 4+2+1 = 7 unrevealed
 		loc.getFlags().set("RF_ScoutingScoreGarrison", 25.0);
@@ -300,7 +300,6 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		::BBTest.assertEq(2, g25.len(), "25% should show 1 unit entry + remaining unknown");
 		::BBTest.assert(g25[0].text.find("Orc Warriors") != null, "1st revealed should be Orc Warriors, got: " + g25[0].text);
 		::BBTest.assertEq(::MSU.Text.colorNegative(::Reforged.Text.getEngageEnemyNumber(7) + " unknown") + " Orcs", g25[1].text);
-		::BBTest.assert(hasTooltipText(tt25, "This location has fortifications"), "fortifications should reveal along with the 1st unit");
 
 		// 50%: 2 of 4 revealed (OrcBerserkers + OrcWarriors) in VANILLA display order; 2+1 = 3 unrevealed
 		loc.getFlags().set("RF_ScoutingScoreGarrison", 50.0);
@@ -337,7 +336,21 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 
 		// Verify high-count bucket when >= 14 troops remain unrevealed
 		local faction = ::World.FactionManager.getFaction(loc.getFaction());
-		::BBTest.assertEq(::MSU.Text.colorNegative(::Reforged.Text.getEngageEnemyNumber(15) + " unknown") + " Orcs", loc.RF_getUnknownGarrisonText(faction, 1, 15));
+		::BBTest.assertEq(::MSU.Text.colorNegative(::Reforged.Text.getEngageEnemyNumber(15) + " unknown") + " Orcs", loc.RF_getUnknownGarrisonText(faction, 15));
+
+		// Revealed rows are exactly vanilla's getTroopComposition() rows for the revealed subset
+		loc.getFlags().set("RF_ScoutingScoreGarrison", 50.0);
+		local revealed = loc.RF_getScoutedTroops();
+		::BBTest.assertEq(10, revealed.Troops.len(), "50% should reveal the 6 Orc Warriors and 4 Orc Berserkers");
+		local allTroops = loc.m.Troops;
+		loc.m.Troops = revealed.Troops;
+		local vanillaRows = loc.getTroopComposition();
+		loc.m.Troops = allTroops;
+		local g50Again = getGarrisonTextEntries(loc.getTooltip());
+		::BBTest.assertEq(vanillaRows.len() + 1, g50Again.len());
+		foreach (i, row in vanillaRows)
+			::BBTest.assertEq(row.text, g50Again[i].text);
+		::BBTest.assertEq(13, loc.m.Troops.len(), "m.Troops must be restored after building the tooltip");
 	}
 	catch (_e)
 	{
@@ -394,7 +407,7 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		::BBTest.assert(farLoc.RF_isScoutingFactionRevealed(), "faction should stay revealed while decaying above 0%");
 		local farTooltip = farLoc.getTooltip();
 		local farFaction = ::World.FactionManager.getFaction(farLoc.getFaction());
-		local expectedFarText = farLoc.RF_getUnknownGarrisonText(farFaction, 0, farLoc.RF_getScoutedTroops().UnrevealedUnitCount);
+		local expectedFarText = farLoc.RF_getUnknownGarrisonText(farFaction, farLoc.RF_getScoutedTroops().UnrevealedUnitCount);
 		::BBTest.assert(hasTooltipText(farTooltip, expectedFarText), "tooltip should keep faction revealed during decay: " + expectedFarText);
 
 		// Finish faction decay -> faction 0, all flags cleared, reverts to Unknown garrison
@@ -432,17 +445,11 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		nearLoc.getFlags().set("RF_ScoutingFactionRevealed", true);
 		nearLoc.getFlags().set("RF_ScoutingScoreGarrison", 80.0);
 
-		// Nearby + same spawnlist -> preserve garrison scouting
+		// Nearby -> preserve garrison scouting
 		nearLoc.createDefenders();
-		::BBTest.assertNear(80.0, nearLoc.RF_getScoutingScoreGarrison(), 0.01, "createDefenders nearby with same spawnlist should preserve garrison scouting");
+		::BBTest.assertNear(80.0, nearLoc.RF_getScoutingScoreGarrison(), 0.01, "createDefenders nearby should preserve garrison scouting");
 
-		// Nearby + changed spawnlist -> clear garrison scouting
-		nearLoc.setDefenderSpawnList(::Const.World.Spawn.OrcDefenders);
-		nearLoc.createDefenders();
-		::BBTest.assertNear(0.0, nearLoc.RF_getScoutingScoreGarrison(), 0.01, "createDefenders with changed spawnlist should reset garrison scouting");
-		::BBTest.assertNear(100.0, nearLoc.RF_getScoutingScoreFaction(), 0.01, "faction scouting should remain intact");
-
-		// Away + same spawnlist -> clear garrison scouting
+		// Away -> clear garrison scouting
 		farLoc.createDefenders();
 		farLoc.getFlags().set("RF_ScoutingScoreFaction", 100.0);
 		farLoc.getFlags().set("RF_ScoutingFactionRevealed", true);
@@ -621,14 +628,15 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		::BBTest.assertEq(0, captured.Entities.len(), "unscouted hidden location should show 0 entities");
 		::BBTest.assert(captured.Text.len() > 0, "unscouted hidden location should show vanilla unknown text");
 
-		// 2. Faction revealed (100% faction, 0% garrison): red unknown Orcs (13 total) + banner, no fortifications
+		// 2. Faction revealed (100% faction, 0% garrison): Fortifications + red unknown Orcs (13 total) + banner
 		loc.getFlags().set("RF_ScoutingScoreFaction", 100.0);
 		loc.getFlags().set("RF_ScoutingFactionRevealed", true);
 		loc.getFlags().set("RF_ScoutingScoreGarrison", 0.0);
 		captureCombatDialog(true, true);
-		::BBTest.assertEq(1, captured.Entities.len());
-		::BBTest.assertEq(format("<span style=\"color:%s\">%s unknown</span> Orcs", negColor, captured.Engage13), captured.Entities[0].Name);
-		::BBTest.assertEq("orc_02_orientation", captured.Entities[0].Icon);
+		::BBTest.assertEq(2, captured.Entities.len());
+		::BBTest.assertEq("Fortifications", captured.Entities[0].Name);
+		::BBTest.assertEq(format("<span style=\"color:%s\">%s unknown</span> Orcs", negColor, captured.Engage13), captured.Entities[1].Name);
+		::BBTest.assertEq("orc_02_orientation", captured.Entities[1].Icon);
 		::BBTest.assertEq("", captured.Text);
 		::BBTest.assert(captured.AllyBanners.len() >= 1, "ally banner should be shown");
 		::BBTest.assert(captured.EnemyBanners.find("banner_orcs_01") != null, "enemy banner should be shown once faction is revealed");
@@ -689,18 +697,19 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		::BBTest.assertEq(7, captured.Entities.len(), "should cap to 7 rows when unknown entry is present");
 		::BBTest.assertEq(format("<span style=\"color:%s\">An unknown</span> Orc", negColor), captured.Entities[6].Name, "unknown row must remain visible as last row");
 
-		// 8. Unique location isolation: unscouted unique location at same pos should fall back to vanilla unknown screen
-		// even when a scouted regular location is also within CombatPlayerDistance
+		// 8. Unscouted unique location (with an unscouted regular location at the same spot): vanilla unknown screen
+		loc.RF_resetScouting();
 		local uniqueLoc = spawnTestLocation("scripts/entity/world/locations/legendary/black_monolith_location", nearTile, ::Const.FactionType.Undead);
 		local uniqueErr = null;
 		try
 		{
 			captureCombatDialog(true, true);
-			::BBTest.assertEq(0, captured.Entities.len(), "unscouted unique location should use vanilla unknown screen despite nearby scouted regular location");
+			::BBTest.assertEq(0, captured.Entities.len(), "unscouted unique location should use vanilla unknown screen");
 			::BBTest.assert(captured.Text.len() > 0, "unscouted unique location should show vanilla unknown text");
+			::BBTest.assertEq(0, captured.EnemyBanners.len(), "unscouted unique location should show no enemy banner");
 
-			// 9. Scouted Black Monolith reinforcement check: previewing a partially cleared scouted Black Monolith
-			// must add reinforcements to its real m.Troops array and respect elite caps (not write to preview stubs).
+			// 9. Scouted Black Monolith: the dialog must not prepare the location. Reforged's Black Monolith adds
+			// reinforcements in onBeforeCombatStarted(), which vanilla only calls when the combat actually starts.
 			uniqueLoc.getFlags().set("RF_ScoutingScoreFaction", 100.0);
 			uniqueLoc.getFlags().set("RF_ScoutingFactionRevealed", true);
 			uniqueLoc.getFlags().set("RF_ScoutingScoreGarrison", 50.0);
@@ -721,21 +730,10 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 
 			captureCombatDialog(true, true);
 			::BBTest.assert(captured.Entities.len() > 0, "scouted Black Monolith should show preview entries");
-			::BBTest.assertEq(countBefore + 6, uniqueLoc.m.Troops.len(), "Black Monolith reinforcements must be added to real m.Troops");
-
-			local countByScript = function( _troops, _script ) {
-				local n = 0;
-				foreach (t in _troops)
-				{
-					if (t.Script == _script)
-						++n;
-				}
-				return n;
-			};
-			::BBTest.assertEq(3, countByScript(uniqueLoc.m.Troops, ::Const.World.Spawn.Troops.RF_SkeletonDecanus.Script), "Decanus cap must be respected");
-			::BBTest.assertEq(2, countByScript(uniqueLoc.m.Troops, ::Const.World.Spawn.Troops.RF_SkeletonCenturion.Script), "Centurion cap must be respected");
-			::BBTest.assertEq(1, countByScript(uniqueLoc.m.Troops, ::Const.World.Spawn.Troops.RF_SkeletonLegatus.Script), "Legatus cap must be respected");
-			::BBTest.assertEq(1, countByScript(uniqueLoc.m.Troops, ::Const.World.Spawn.Troops.RF_VampireLord.Script), "VampireLord cap must be respected");
+			::BBTest.assertEq("", captured.Text);
+			::BBTest.assert(captured.EnemyBanners.find(uniqueLoc.getBanner()) != null, "scouted Black Monolith should show its banner");
+			captureCombatDialog(true, true);
+			::BBTest.assertEq(countBefore, uniqueLoc.m.Troops.len(), "opening the combat dialog must not add Black Monolith reinforcements");
 		}
 		catch (_ue)
 		{
@@ -746,7 +744,7 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 			throw uniqueErr;
 
 		// 10. Mixed-party regression: an outer scouted camp between 1x and 2x CombatPlayerDistance (with no ongoing battle)
-		// must NOT activate interception or alter the dialog for an inner unscouted hidden camp + patrol.
+		// must not be shown through scouting or alter the dialog for an inner unscouted hidden camp + patrol.
 		local orcFaction = ::World.FactionManager.getFactionOfType(::Const.FactionType.Orcs);
 		local innerPos = loc.getPos();
 		local outerTile = findTileAtDistance(nearTile, 2, 3);
@@ -762,7 +760,7 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 			captureCombatDialog(true, true);
 			local baselineLen = captured.Entities.len();
 			local baselineText = captured.Text;
-			::BBTest.assertEq(null, captured.ScoutingCtx, "baseline unscouted encounter should not activate scouting interception");
+			::BBTest.assertEq(0, captured.ScoutingCtx.Revealed.len(), "baseline unscouted encounter should not show any location through scouting");
 
 			// Add scouted outer camp at 1.5x CombatPlayerDistance (outside normal radius, inside 2x radius)
 			outerLoc = spawnTestLocation("scripts/entity/world/locations/orc_ruins_location", outerTile, ::Const.FactionType.Orcs);
@@ -772,7 +770,7 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 			outerLoc.getFlags().set("RF_ScoutingScoreGarrison", 100.0);
 
 			captureCombatDialog(true, true);
-			::BBTest.assertEq(null, captured.ScoutingCtx, "outer scouted camp outside CombatPlayerDistance must not activate scouting interception");
+			::BBTest.assertEq(0, captured.ScoutingCtx.Revealed.len(), "outer scouted camp outside CombatPlayerDistance must not be shown through scouting");
 			::BBTest.assertEq(baselineLen, captured.Entities.len(), "outer scouted camp must not alter combat dialog entities for inner encounter");
 			::BBTest.assertEq(baselineText, captured.Text, "outer scouted camp must not alter combat dialog text for inner encounter");
 		}
