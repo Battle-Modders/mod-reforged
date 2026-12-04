@@ -24,21 +24,21 @@
 		GarrisonDecayDurationSeconds = ::World.getTime().SecondsPerDay * 2.0, // In-game seconds away to decay garrison 100 -> 0%
 		FactionDecayDurationSeconds = ::World.getTime().SecondsPerDay * 2.0, // In-game seconds away to decay faction 100 -> 0%
 		LookoutSpeedMult = 2.0,
-		// Display names and generic icons used for scouted-but-unrevealed garrisons per FactionType.
+		// Display names and generic icons (file names in ui/orientation/, without extension) used for scouted-but-unrevealed garrisons per FactionType.
 		// Factions without Name/NameSingular (e.g. NobleHouse, Settlement) fall back to faction.getName() with "unit(s) of <FactionName>" phrasing.
 		FactionInfo = {
-			[::Const.FactionType.Bandits] = { Name = "Brigands", NameSingular = "Brigand", Icon = "ui/orientation/bandit_raider_orientation.png" },
-			[::Const.FactionType.Barbarians] = { Name = "Barbarians", NameSingular = "Barbarian", Icon = "ui/orientation/wildman_02_orientation.png" },
-			[::Const.FactionType.OrientalBandits] = { Name = "Nomads", NameSingular = "Nomad", Icon = "ui/orientation/nomad_02_orientation.png" },
-			[::Const.FactionType.Orcs] = { Name = "Orcs", NameSingular = "Orc", Icon = "ui/orientation/orc_02_orientation.png" },
-			[::Const.FactionType.Goblins] = { Name = "Goblins", NameSingular = "Goblin", Icon = "ui/orientation/goblin_01_orientation.png" },
-			[::Const.FactionType.Undead] = { Name = "Ancient Dead", NameSingular = "Ancient Dead", Icon = "ui/orientation/skeleton_01_orientation.png" },
-			[::Const.FactionType.Zombies] = { Name = "Undead", NameSingular = "Undead", Icon = "ui/orientation/zombie_01_orientation.png" },
-			[::Const.FactionType.RF_Draugr] = { Name = "Barrowkin", NameSingular = "Barrowkin", Icon = "ui/orientation/rf_draugr_thrall_orientation.png" },
-			[::Const.FactionType.Beasts] = { Name = "Beasts", NameSingular = "Beast", Icon = "ui/orientation/direwolf_01_orientation.png" },
-			[::Const.FactionType.NobleHouse] = { Icon = "ui/orientation/footman_veteran_orientation.png" },
-			[::Const.FactionType.OrientalCityState] = { Icon = "ui/orientation/conscript_orientation.png" },
-			[::Const.FactionType.Settlement] = { Icon = "ui/orientation/militia_orientation.png" }
+			[::Const.FactionType.Bandits] = { Name = "Brigands", NameSingular = "Brigand", Icon = "bandit_raider_orientation" },
+			[::Const.FactionType.Barbarians] = { Name = "Barbarians", NameSingular = "Barbarian", Icon = "wildman_02_orientation" },
+			[::Const.FactionType.OrientalBandits] = { Name = "Nomads", NameSingular = "Nomad", Icon = "nomad_02_orientation" },
+			[::Const.FactionType.Orcs] = { Name = "Orcs", NameSingular = "Orc", Icon = "orc_02_orientation" },
+			[::Const.FactionType.Goblins] = { Name = "Goblins", NameSingular = "Goblin", Icon = "goblin_01_orientation" },
+			[::Const.FactionType.Undead] = { Name = "Ancient Dead", NameSingular = "Ancient Dead", Icon = "skeleton_01_orientation" },
+			[::Const.FactionType.Zombies] = { Name = "Undead", NameSingular = "Undead", Icon = "zombie_01_orientation" },
+			[::Const.FactionType.RF_Draugr] = { Name = "Barrowkin", NameSingular = "Barrowkin", Icon = "rf_draugr_thrall_orientation" },
+			[::Const.FactionType.Beasts] = { Name = "Beasts", NameSingular = "Beast", Icon = "direwolf_01_orientation" },
+			[::Const.FactionType.NobleHouse] = { Icon = "footman_veteran_orientation" },
+			[::Const.FactionType.OrientalCityState] = { Icon = "conscript_orientation" },
+			[::Const.FactionType.Settlement] = { Icon = "militia_orientation" }
 		}
 	}
 }
