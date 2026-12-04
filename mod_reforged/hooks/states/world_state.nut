@@ -82,31 +82,47 @@
 
 		local pos = _pos != null ? _pos : this.m.Player.getPos();
 
-		// Only activate scouting interception when a scouted hidden-defender location can actually participate.
-		// Check unique locations first because vanilla isolates them before checking other parties.
-		local hasScoutedHiddenLocation = false;
-		local hasUniqueLocation = false;
-		local isScoutedHidden = @(_e) _e.isLocation() && _e.isAlive() && _e.isAttackable() && _e.getFaction() != 0 && _e.getVisibilityMult() != 0.0 && !_e.isAlliedWithPlayer() && !_e.isShowingDefenders() && _e.RF_isScoutingFactionRevealed();
-
-		foreach (e in ::World.getAllEntitiesAtPos(pos, ::Const.World.CombatSettings.CombatPlayerDistance))
+		// Mirror vanilla's exact participant selection (unique-location isolation and ongoing-combat radius expansion)
+		// so scouting interception only activates when a scouted hidden location will actually enter the party loop.
+		local parties = ::World.getAllEntitiesAtPos(pos, ::Const.World.CombatSettings.CombatPlayerDistance);
+		local isAtUniqueLocation = false;
+		foreach (e in parties)
 		{
-			if (e.isLocation() && e.isAlive() && e.isAttackable() && e.getFaction() != 0 && e.getVisibilityMult() != 0.0 && e.isLocationType(::Const.World.LocationType.Unique))
+			if (!e.isAlive() || e.isPlayerControlled())
+				continue;
+
+			if (!e.isAttackable() || e.getFaction() == 0 || e.getVisibilityMult() == 0.0)
+				continue;
+
+			if (e.isLocation() && e.isLocationType(::Const.World.LocationType.Unique))
 			{
-				hasUniqueLocation = true;
-				hasScoutedHiddenLocation = isScoutedHidden(e);
+				isAtUniqueLocation = true;
+				break;
+			}
+
+			if (e.isInCombat())
+			{
+				parties = ::World.getAllEntitiesAtPos(pos, ::Const.World.CombatSettings.CombatPlayerDistance * 2.0);
 				break;
 			}
 		}
 
-		if (!hasUniqueLocation)
+		local hasScoutedHiddenLocation = false;
+		foreach (e in parties)
 		{
-			foreach (e in ::World.getAllEntitiesAtPos(pos, ::Const.World.CombatSettings.CombatPlayerDistance * 2.0))
+			if (!e.isAlive() || e.isPlayerControlled())
+				continue;
+
+			if (!e.isAttackable() || e.getFaction() == 0 || e.getVisibilityMult() == 0.0)
+				continue;
+
+			if (isAtUniqueLocation && (!e.isLocation() || !e.isLocationType(::Const.World.LocationType.Unique)))
+				continue;
+
+			if (e.isLocation() && !e.isAlliedWithPlayer() && !e.isShowingDefenders() && e.RF_isScoutingFactionRevealed())
 			{
-				if (isScoutedHidden(e))
-				{
-					hasScoutedHiddenLocation = true;
-					break;
-				}
+				hasScoutedHiddenLocation = true;
+				break;
 			}
 		}
 
@@ -116,12 +132,14 @@
 		// Shared state between this hook and location.nut while vanilla showCombatDialog runs:
 		//   HasScoutedLocation:       true once at least one scouted hidden location actually enters vanilla's party loop
 		//   HasVisibleFortifications: true if any visible location or >=1-type-revealed scouted location has fortifications
+		//   BeforeCombatDepth:        re-entrancy depth while onBeforeCombatStarted() runs so getTroops() stays authoritative
 		//   ScoutedTroops:            map of location ID -> revealed troop stubs returned by location.getTroops()
 		//   EnemyBanners:             banners of scouted locations (fallback in case defenders spawned after vanilla's banner check)
 		//   UnknownEntries:           formatted rows for unrevealed troops/garrisons, appended in CombatDialog.show
 		local ctx = {
 			HasScoutedLocation = false,
 			HasVisibleFortifications = false,
+			BeforeCombatDepth = 0,
 			ScoutedTroops = {},
 			EnemyBanners = [],
 			UnknownEntries = []

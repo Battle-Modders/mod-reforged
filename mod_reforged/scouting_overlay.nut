@@ -17,7 +17,11 @@
 	{
 		this.__State = {
 			LastKey = null,
-			HasBars = false
+			HasBars = false,
+			CachedLocations = null,
+			LastScanTime = -1.0,
+			LastPlayerTileX = null,
+			LastPlayerTileY = null
 		};
 	}
 
@@ -68,6 +72,31 @@
 		return ret;
 	}
 
+	// Refresh nearby scoutable locations when the player changes tiles or at UpdateInterval,
+	// avoiding a full world-location scan on every frame while camera positioning still runs per frame.
+	function getCachedNearbyLocations()
+	{
+		local s = this.__State;
+		local player = !::MSU.isNull(::World.State) ? ::World.State.getPlayer() : null;
+		if (::MSU.isNull(player))
+			return [];
+
+		local coords = player.getTile().SquareCoords;
+		local now = ::Time.getRealTimeF();
+		local tileChanged = coords.X != s.LastPlayerTileX || coords.Y != s.LastPlayerTileY;
+		local expired = s.CachedLocations == null || now < s.LastScanTime || (now - s.LastScanTime) >= ::Reforged.Config.Scouting.UpdateInterval;
+
+		if (tileChanged || expired)
+		{
+			s.CachedLocations = this.getNearbyScoutableLocations();
+			s.LastScanTime = now;
+			s.LastPlayerTileX = coords.X;
+			s.LastPlayerTileY = coords.Y;
+		}
+
+		return s.CachedLocations;
+	}
+
 	function hasVisibleBanner( _location )
 	{
 		return _location.hasSprite("location_banner") && _location.getSprite("location_banner").Visible;
@@ -86,9 +115,12 @@
 		if (this.hasVisibleBanner(_location))
 			y -= l.BannerExtraPx / _camera.UIScale;
 
-		local isFactionRevealed = _location.RF_isScoutingFactionRevealed();
-		local stage = isFactionRevealed ? "garrison" : "faction";
-		local rawProgress = isFactionRevealed ? _location.RF_getScoutingScoreGarrison() : _location.RF_getScoutingScoreFaction();
+		// Choose stage from actual faction score rather than sticky RF_isScoutingFactionRevealed()
+		// so returning after faction decay shows faction progress rebuilding (e.g. 50% -> 100%) instead of a stuck 0% garrison bar.
+		local factionScore = _location.RF_getScoutingScoreFaction();
+		local isGarrisonStage = factionScore >= 100.0;
+		local stage = isGarrisonStage ? "garrison" : "faction";
+		local rawProgress = isGarrisonStage ? _location.RF_getScoutingScoreGarrison() : factionScore;
 		local progress = ::Reforged.Math.clamp(rawProgress, 0.0, 100.0);
 
 		return {
@@ -99,7 +131,7 @@
 			stage = stage,
 			progress = progress,
 			camping = _isCamping,
-			complete = isFactionRevealed && progress >= 100.0
+			complete = isGarrisonStage && progress >= 100.0
 		};
 	}
 
@@ -143,7 +175,7 @@
 			return;
 		}
 
-		local locations = this.getNearbyScoutableLocations();
+		local locations = this.getCachedNearbyLocations();
 		if (locations.len() == 0)
 		{
 			this.clear();
@@ -155,7 +187,14 @@
 		local bars = [];
 		foreach (loc in locations)
 		{
-			bars.push(this.getBarUIData(loc, camera, isCamping));
+			if (!::MSU.isNull(loc) && !loc.isHiddenToPlayer() && loc.RF_isScoutable())
+				bars.push(this.getBarUIData(loc, camera, isCamping));
+		}
+
+		if (bars.len() == 0)
+		{
+			this.clear();
+			return;
 		}
 
 		local key = this.buildStateKey(bars, camera);
