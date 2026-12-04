@@ -10,18 +10,35 @@ this.perk_rf_fencer <- ::inherit("scripts/skills/skill", {
 		this.m.Description = ::Const.Strings.PerkDescription.RF_Fencer;
 		this.m.Icon = "ui/perks/perk_rf_fencer.png";
 		this.m.Type = ::Const.SkillType.Perk;
-		this.m.Order = ::Const.SkillOrder.Any;
+		this.m.Order = ::Const.SkillOrder.Perk;
+	}
+
+	function onEquip( _item )
+	{
+		if (_item.isItemType(::Const.Items.ItemType.Weapon) && _item.isItemType(::Const.Items.ItemType.RF_Fencing))
+		{
+			_item.addSkill(::Reforged.new("scripts/skills/actives/perforate_skill"));
+			_item.addSkill(::Reforged.new("scripts/skills/actives/rf_perforate_sword_thrust_skill"));
+		}
+	}
+
+	function onAdded()
+	{
+		local weapon = this.getContainer().getActor().getMainhandItem();
+		if (weapon != null)
+		{
+			this.onEquip(weapon);
+		}
 	}
 
 	function isEnabled()
 	{
-		if (this.getContainer().getActor().isDisarmed()) return false;
+		if (this.getContainer().getActor().isDisarmed())
+			return false;
 
 		local weapon = this.getContainer().getActor().getMainhandItem();
 		if (weapon == null || !weapon.isItemType(::Const.Items.ItemType.RF_Fencing))
-		{
 			return false;
-		}
 
 		return true;
 	}
@@ -37,31 +54,22 @@ this.perk_rf_fencer <- ::inherit("scripts/skills/skill", {
 
 	function onAfterUpdate( _properties )
 	{
-		if (!this.isEnabled()) return;
+		if (!this.isEnabled())
+			return;
 
 		local weapon = this.getContainer().getActor().getMainhandItem();
-
 		foreach (skill in weapon.getSkills())
 		{
 			skill.m.FatigueCostMult *= this.m.FatigueMult;
-
-			if (weapon.isItemType(::Const.Items.ItemType.OneHanded)) skill.m.ActionPointCost -= 1;
-			else if (skill.getID() == "actives.lunge")
-			{
-				skill.m.MaxRange += 1;
-				skill.m.Description = "A swift lunge towards a target up to 3 tiles away, followed by a precise thrusting attack to catch them unprepared. The faster you are, the more damage you do.";
-			}
 		}
 	}
 
 	function onAnySkillUsed( _skill, _targetEntity, _properties )
 	{
 		if (!this.getContainer().getActor().isPlayerControlled() || !this.isEnabled())
-		{
 			return;
-		}
 
-		if (_skill.getID() == "actives.lunge" || _skill.getID() == "actives.rf_sword_thrust")
+		if (_skill.getID() == "actives.lunge" || _skill.getID() == "actives.skewer")
 		{
 			_properties.MeleeSkill += this.m.Bonus;
 			_skill.m.HitChanceBonus += this.m.Bonus;
