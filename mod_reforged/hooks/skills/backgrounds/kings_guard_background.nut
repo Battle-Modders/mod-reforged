@@ -25,6 +25,9 @@
 
 	q.getPerkGroupCollectionMin = @() { function getPerkGroupCollectionMin( _collection )
 	{
+		if (::Reforged.Skills.getPerkGroupMultiplier_MeleeOnly(_groupID, _perkTree) == 0)
+			return 0;
+
 		switch (_collection.getID())
 		{
 			case "pgc.rf_shared_1":
