@@ -30,8 +30,8 @@
 		if (ctx == null)
 			return false;
 
-		if (this.getID() in ctx.Revealed)
-			return true;
+		if (ctx.Location != null)
+			return ::MSU.isEqual(ctx.Location, this);
 
 		if (this.isAlliedWithPlayer() || !this.RF_isScoutingFactionRevealed() || ::World.FactionManager.getFaction(this.getFaction()) == null)
 			return false;
@@ -44,14 +44,14 @@
 		if (this.m.Troops.len() == 0)
 			return false;
 
-		ctx.Revealed[this.getID()] <- this;
+		ctx.Location = this;
 		return true;
 	}}.isShowingDefenders;
 
 	q.getTroops = @(__original) { function getTroops()
 	{
 		local ctx = this.RF_getCombatDialogScouting();
-		if (ctx == null || !(this.getID() in ctx.Revealed))
+		if (ctx == null || !::MSU.isEqual(ctx.Location, this))
 			return __original();
 
 		local troops = this.RF_getScoutedTroops().Troops;
@@ -469,7 +469,7 @@
 		q.onBeforeCombatStarted = @(__original) { function onBeforeCombatStarted()
 		{
 			local ctx = this.RF_getCombatDialogScouting();
-			if (ctx != null && this.getID() in ctx.Revealed)
+			if (ctx != null && ::MSU.isEqual(ctx.Location, this))
 				return;
 
 			return __original();

@@ -1,5 +1,6 @@
 ::Reforged.HooksMod.hook("scripts/states/world_state", function(q) {
-	// Set only while showCombatDialog() runs: { Revealed = { location ID -> location shown through scouting } }.
+	// Set only while showCombatDialog() runs: { Location = the location shown through scouting, or null }.
+	// One is enough because at most one location joins a combat (see the VanillaFix below).
 	// The location hooks (isShowingDefenders, getTroops, onBeforeCombatStarted) use it so vanilla's showCombatDialog
 	// gathers, merges and formats the troops while only seeing what was scouted.
 	q.m.RF_CombatDialogScouting <- null;
@@ -80,7 +81,7 @@
 		if (_properties != null)
 			return __original(_isPlayerInitiated, _isCombatantsVisible, _allowFormationPicking, _properties, _pos);
 
-		local ctx = { Revealed = {} };
+		local ctx = { Location = null };
 		this.m.RF_CombatDialogScouting = ctx;
 
 		// Temporarily wrap this dialog's show() so the rows are fixed up before anything else sees them,
@@ -91,32 +92,26 @@
 		dialog.show = function( _entities, _allyBanners, _enemyBanners, _allowDisengage, _allowFormationPicking, _text, _image, _disengageText = "Cancel" )
 		{
 			// A non-empty _text means vanilla hid the combatants (e.g. an ambush), so there is nothing to add
-			if (ctx.Revealed.len() == 0 || _text != "")
+			if (ctx.Location == null || _text != "")
 				return original_show.call(this, _entities, _allyBanners, _enemyBanners, _allowDisengage, _allowFormationPicking, _text, _image, _disengageText);
 
-			// Drop the placeholder row of locations without revealed troops (see location.getTroops())
+			// Drop the placeholder row of a location without revealed troops (see location.getTroops())
 			local entities = _entities.filter(@(_, _e) _e.Name != "__RF_SENTINEL__");
 
-			local unknownEntries = [];
-			foreach (location in ctx.Revealed)
+			local revealed = ctx.Location.RF_getScoutedTroops();
+			if (revealed.NumRevealed < revealed.TotalTypes)
 			{
-				local revealed = location.RF_getScoutedTroops();
-				if (revealed.NumRevealed < revealed.TotalTypes)
-				{
-					local faction = ::World.FactionManager.getFaction(location.getFaction());
-					unknownEntries.push({
-						Name = location.RF_getUnknownGarrisonText(faction, revealed.UnrevealedUnitCount, true),
-						Icon = faction.RF_getScoutingIconName(),
-						Overlay = null
-					});
-				}
-			}
+				// WorldCombatDialog JS renders at most 7 rows; keep the unknown row visible at the end
+				if (entities.len() > 6)
+					entities = entities.slice(0, 6);
 
-			// WorldCombatDialog JS renders at most 7 rows; keep the unknown rows visible at the end
-			local maxRows = 7;
-			if (entities.len() + unknownEntries.len() > maxRows)
-				entities = entities.slice(0, ::Math.max(0, maxRows - unknownEntries.len()));
-			entities.extend(unknownEntries);
+				local faction = ::World.FactionManager.getFaction(ctx.Location.getFaction());
+				entities.push({
+					Name = ctx.Location.RF_getUnknownGarrisonText(faction, revealed.UnrevealedUnitCount, true),
+					Icon = faction.RF_getScoutingIconName(),
+					Overlay = null
+				});
+			}
 
 			return original_show.call(this, entities, _allyBanners, _enemyBanners, _allowDisengage, _allowFormationPicking, _text, _image, _disengageText);
 		};
