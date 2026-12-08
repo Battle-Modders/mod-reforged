@@ -68,12 +68,12 @@ this.rf_deep_impact_skill <- ::inherit("scripts/skills/skill", {
 
 		local effect = _targetEntity.getSkills().getSkillByID("effects.rf_deep_impact");
 		if (effect == null)
+		{
 			effect = ::new("scripts/skills/effects/rf_deep_impact_effect");
+			_targetEntity.getSkills().add(effect);
+		}
 
-		local mult = _damageInflictedHitpoints.tofloat() / _targetEntity.getHitpoints();
-		effect.setDamageTotalMult(effect.m.DamageTotalMult - mult);
-		effect.setSkillMult(effect.m.SkillMult - mult);
-		_targetEntity.getSkills().add(effect);
+		effect.proc(_damageInflictedHitpoints);
 	}
 
 	// Converts the given skill to a "deep impact" version of it by modifying some `m` fields and some functions.

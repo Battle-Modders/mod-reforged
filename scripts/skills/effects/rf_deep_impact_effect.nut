@@ -28,6 +28,14 @@ this.rf_deep_impact_effect <- ::inherit("scripts/skills/skill", {
 		this.m.SkillMult = ::Math.minf(this.m.SkillMult, ::Math.maxf(this.m.MultMin, _m));
 	}
 
+	function proc( _damage )
+	{
+		local mult = _damage.tofloat() / this.getContainer().getActor().getHitpoints();
+		this.setDamageTotalMult(this.m.DamageTotalMult - mult);
+		this.setSkillMult(this.m.SkillMult - mult);
+		this.getContainer().update();
+	}
+
 	function getTooltip()
 	{
 		local ret = this.skill.getTooltip();
