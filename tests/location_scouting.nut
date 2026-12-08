@@ -567,9 +567,11 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 	local captured = null;
 
 	// Helper to invoke showCombatDialog while capturing the arguments sent to CombatDialog.show without opening UI
-	local function captureCombatDialog( _isPlayerInitiated = true, _isCombatantsVisible = true )
+	local function captureCombatDialog( _isPlayerInitiated = true, _isCombatantsVisible = true, _target = null )
 	{
 		captured = null;
+		// Unique locations only join a combat when they are the target
+		(_target == null ? loc : _target).onEnteringCombatWithPlayer();
 		dialog.show = function( _entities, _allyBanners, _enemyBanners, _allowDisengage, _allowFormationPicking, _text, _image, _disengageText = "Cancel" )
 		{
 			captured = {
@@ -577,7 +579,7 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 				AllyBanners = _allyBanners,
 				EnemyBanners = _enemyBanners,
 				Text = _text,
-				ScoutingCtx = ::World.State.m.RF_CombatDialogScouting,
+				ScoutedLocation = ::World.State.m.RF_CombatDialogScouting.Location,
 				Engage13 = ::Reforged.Text.getEngageEnemyNumber(13),
 				Engage7 = ::Reforged.Text.getEngageEnemyNumber(7),
 				Engage3 = ::Reforged.Text.getEngageEnemyNumber(3)
@@ -703,7 +705,7 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		local uniqueErr = null;
 		try
 		{
-			captureCombatDialog(true, true);
+			captureCombatDialog(true, true, uniqueLoc);
 			::BBTest.assertEq(0, captured.Entities.len(), "unscouted unique location should use vanilla unknown screen");
 			::BBTest.assert(captured.Text.len() > 0, "unscouted unique location should show vanilla unknown text");
 			::BBTest.assertEq(0, captured.EnemyBanners.len(), "unscouted unique location should show no enemy banner");
@@ -728,11 +730,11 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 			::BBTest.assertEq(6, removed, "should remove 6 ordinary monolith troops");
 			local countBefore = uniqueLoc.m.Troops.len();
 
-			captureCombatDialog(true, true);
+			captureCombatDialog(true, true, uniqueLoc);
 			::BBTest.assert(captured.Entities.len() > 0, "scouted Black Monolith should show preview entries");
 			::BBTest.assertEq("", captured.Text);
 			::BBTest.assert(captured.EnemyBanners.find(uniqueLoc.getBanner()) != null, "scouted Black Monolith should show its banner");
-			captureCombatDialog(true, true);
+			captureCombatDialog(true, true, uniqueLoc);
 			::BBTest.assertEq(countBefore, uniqueLoc.m.Troops.len(), "opening the combat dialog must not add Black Monolith reinforcements");
 		}
 		catch (_ue)
@@ -760,7 +762,7 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 			captureCombatDialog(true, true);
 			local baselineLen = captured.Entities.len();
 			local baselineText = captured.Text;
-			::BBTest.assertEq(0, captured.ScoutingCtx.Revealed.len(), "baseline unscouted encounter should not show any location through scouting");
+			::BBTest.assertEq(null, captured.ScoutedLocation, "baseline unscouted encounter should not show any location through scouting");
 
 			// Add scouted outer camp at 1.5x CombatPlayerDistance (outside normal radius, inside 2x radius)
 			outerLoc = spawnTestLocation("scripts/entity/world/locations/orc_ruins_location", outerTile, ::Const.FactionType.Orcs);
@@ -770,7 +772,7 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 			outerLoc.getFlags().set("RF_ScoutingScoreGarrison", 100.0);
 
 			captureCombatDialog(true, true);
-			::BBTest.assertEq(0, captured.ScoutingCtx.Revealed.len(), "outer scouted camp outside CombatPlayerDistance must not be shown through scouting");
+			::BBTest.assertEq(null, captured.ScoutedLocation, "outer scouted camp outside CombatPlayerDistance must not be shown through scouting");
 			::BBTest.assertEq(baselineLen, captured.Entities.len(), "outer scouted camp must not alter combat dialog entities for inner encounter");
 			::BBTest.assertEq(baselineText, captured.Text, "outer scouted camp must not alter combat dialog text for inner encounter");
 		}
