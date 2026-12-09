@@ -53,39 +53,44 @@
 				id = 24,
 				type = "text",
 				icon = "ui/icons/special.png",
-				text = "Immune to being knocked back or grabbed"
+				text = "Immune to fire"
 			},
 			{
 				id = 25,
 				type = "text",
 				icon = "ui/icons/special.png",
-				text = "Immune to fire"
+				text = ::Reforged.Mod.Tooltips.parseString("Immune to being [$ $|Skill+disarmed_effect]")
 			},
 			{
 				id = 26,
 				type = "text",
 				icon = "ui/icons/special.png",
-				text = ::Reforged.Mod.Tooltips.parseString("Immune to being [$ $|Skill+disarmed_effect]")
-			},
-			{
-				id = 27,
-				type = "text",
-				icon = "ui/icons/special.png",
 				text = ::Reforged.Mod.Tooltips.parseString("Immune to being [$ $|Skill+stunned_effect]")
 			},
 			{
-				id = 28,
+				id = 27,
 				type = "text",
 				icon = "ui/icons/morale.png",
 				text = ::Reforged.Mod.Tooltips.parseString("Not affected by [Morale|Concept.Morale]")
 			},
 			{
-				id = 29,
+				id = 28,
 				type = "text",
 				icon = "ui/icons/special.png",
 				text = "Cannot receive hits to the head"
 			}
 		]);
+
+		if (this.getContainer().getActor().getBaseProperties().IsImmuneToKnockBackAndGrab)
+		{
+			ret.push({
+				id = 29,
+				type = "text",
+				icon = "ui/icons/special.png",
+				text = "Immune to being knocked back or grabbed"
+			});
+		}
+
 		return ret;
 	}}.getTooltip;
 
