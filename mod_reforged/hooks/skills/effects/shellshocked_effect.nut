@@ -6,7 +6,7 @@
 			id = 18,
 			type = "text",
 			icon = "ui/icons/morale.png",
-			text = ::Reforged.Mod.Tooltips.parseString("Triggers a negative [morale check|Concept.Morale] when first applied, but not when refreshed.")
+			text = ::Reforged.Mod.Tooltips.parseString("Triggers a negative [morale check|Concept.Morale] when applied, if the enemy is not currently experiencing this effect.")
 		});
 		return ret;
 	}}.getTooltip;

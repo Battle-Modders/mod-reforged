@@ -1413,7 +1413,7 @@ local vanillaDescriptions = [
 			Type = ::UPD.EffectType.Passive,
 			Description = [
 				"Attacks have an additional " + ::MSU.Text.colorPositive("25%") + " chance to hit the head.",
-				"Headshots from firearms apply the [$ $|Skill+shellshocked_effect] effect except on characters with " + ::Const.MoraleStateName[::Const.MoraleState.Ignore] + " [morale|Concept.Morale]. This triggers a negative [morale check|Concept.Morale] when the effect is first applied, but not when refreshed."
+				"Headshots from firearms apply the [$ $|Skill+shellshocked_effect] effect except on characters with " + ::Const.MoraleStateName[::Const.MoraleState.Ignore] + " [morale|Concept.Morale]. This triggers a negative [morale check|Concept.Morale] if the enemy is not currently [$ $|Skill+shellshocked_effect]."
 			]
 		}]
 	}),
