@@ -1,0 +1,26 @@
+::Reforged.HooksMod.hook("scripts/skills/effects/shellshocked_effect", function(q) {
+	// We make onRefresh behave like onAdded because onAdded has complex logic in it
+	// e.g. status resistance and morale check.
+	q.onRefresh = @(__original) { function onRefresh()
+	{
+		// Switcheroo removeSelf because we don't want the onAdded() logic to
+		// remove the effect if it is being refreshed.
+		local original_removeSelf = this.removeSelf;
+		this.removeSelf = @() null;
+
+		local error = null;
+		try
+		{
+			this.onAdded();
+		}
+		catch(err)
+		{
+			error = err;
+		}
+
+		this.removeSelf = original_removeSelf;
+
+		if (error != null)
+			throw error;
+	}}.onRefresh;
+});
