@@ -45,6 +45,7 @@
 
 	// Vanilla adds Knockback Immunity to size 3 but doesn't show it anywhere.
 	// We add the Stalwart perk to show it.
+	// We use stack based add and remove to be compatible with mods that add this perk to all golems
 	q.grow = @(__original) { function grow( _instant = false )
 	{
 		if (this.m.Size == 2)
