@@ -270,7 +270,7 @@
 		}
 		else
 		{
-			::logError(format("onMovementFinish activeEntity null. %s (%i) ", this.getName(), this.getID()));
+			::logWarning(format("onMovementFinish activeEntity null. %s (%i) ", this.getName(), this.getID()));
 		}
 	}}.onMovementFinish;
 
@@ -286,7 +286,7 @@
 		}
 		else
 		{
-			::logError(format("onMovementStart activeEntity null. %s (%i) ", this.getName(), this.getID()));
+			::logWarning(format("onMovementStart activeEntity null. %s (%i) ", this.getName(), this.getID()));
 		}
 	}}.onMovementStart;
 
@@ -307,7 +307,7 @@
 			}
 			else
 			{
-				::logError(format("onRemovedFromMap activeEntity null. %s (%i) ", this.getName(), this.getID()));
+				::logWarning(format("onRemovedFromMap activeEntity null. %s (%i) ", this.getName(), this.getID()));
 			}
 		}
 	}}.onRemovedFromMap;
@@ -325,7 +325,7 @@
 		// Without this Round check, we get spammed with errors when entities are placed at combat start time
 		else if (::Time.getRound() >= 1)
 		{
-			::logError(format("onPlacedOnMap activeEntity null. %s (%i) ", this.getName(), this.getID()));
+			::logWarning(format("onPlacedOnMap activeEntity null. %s (%i) ", this.getName(), this.getID()));
 		}
 	}}.onPlacedOnMap;
 });
