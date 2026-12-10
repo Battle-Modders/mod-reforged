@@ -1,7 +1,7 @@
 this.perk_rf_fencer <- ::inherit("scripts/skills/skill", {
 	m = {
 		FatigueMult = 0.80,
-		Bonus = 10
+		Bonus = 0
 	},
 	function create()
 	{
