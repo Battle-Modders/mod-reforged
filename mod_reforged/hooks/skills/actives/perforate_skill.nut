@@ -46,14 +46,14 @@
         // Use sword mastery instead of dagger
 		if (_properties.IsSpecializedInSwords)
 		{
-			this.m.FatigueCostMult = this.Const.Combat.WeaponSpecFatigueMult;
+			this.m.FatigueCostMult = ::Const.Combat.WeaponSpecFatigueMult;
 		}
 	}}.onAfterUpdate;
 
     // Overwrite to change injury into init difference
 	q.onUse = @() { function onUse( _user, _targetTile )
 	{
-		this.spawnAttackEffect(_targetTile, this.Const.Tactical.AttackEffectStab);
+		this.spawnAttackEffect(_targetTile, ::Const.Tactical.AttackEffectStab);
 		local target = _targetTile.getEntity();
 		// skill.onUse triggers after paying fatigue cost
         // this can be float
@@ -62,11 +62,11 @@
 		local timeDelay = 200;
 		local followup = this.getContainer().getSkillByID("actives.rf_perforate_sword_thrust");
 
-		if ((this.Tactical.TurnSequenceBar.getActiveEntity() == null || this.Tactical.TurnSequenceBar.getActiveEntity().getID() == _user.getID()) && (!_user.isHiddenToPlayer() || _targetTile.IsVisibleForPlayer))
+		if ((::Tactical.TurnSequenceBar.getActiveEntity() == null || ::Tactical.TurnSequenceBar.getActiveEntity().getID() == _user.getID()) && (!_user.isHiddenToPlayer() || _targetTile.IsVisibleForPlayer))
 		{
 			this.m.IsDoingAttackMove = false;
 			this.getContainer().setBusy(true);
-			this.Time.scheduleEvent(this.TimeUnit.Virtual, 150, this.onAdditionalAttack, {
+			::Time.scheduleEvent(::TimeUnit.Virtual, 150, this.onAdditionalAttack, {
 				User = _user,
 				Skill = this,
 				SkillFollowUp = followup,
@@ -76,7 +76,7 @@
 
 			for (local i = 0; i < injuryCount; i = ++i)
 			{
-				this.Time.scheduleEvent(this.TimeUnit.Virtual, timeDelay + this.Math.rand(0, 55), this.onAdditionalAttack, {
+				::Time.scheduleEvent(::TimeUnit.Virtual, timeDelay + ::Math.rand(0, 55), this.onAdditionalAttack, {
 					User = _user,
 					Skill = this,
 					SkillFollowUp = followup,

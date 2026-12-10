@@ -39,7 +39,7 @@
         // Use sword mastery instead of dagger
 		if (_properties.IsSpecializedInSwords)
 		{
-			this.m.FatigueCostMult *= this.Const.Combat.WeaponSpecFatigueMult;
+			this.m.FatigueCostMult *= ::Const.Combat.WeaponSpecFatigueMult;
 		}
 	}}.onAfterUpdate;
 
@@ -48,7 +48,7 @@
 		if (_skill == this)
 		{
 			local a = this.getContainer().getActor();
-			local s = ::Math.minf(2.0, 2.0 * (this.Math.max(0, a.getInitiative() + (_targetEntity != null ? this.getFatigueCost() * a.getCurrentProperties().FatigueToInitiativeRate : 0)) / 175.0));
+			local s = ::Math.minf(2.0, 2.0 * (::Math.max(0, a.getInitiative() + (_targetEntity != null ? this.getFatigueCost() * a.getCurrentProperties().FatigueToInitiativeRate : 0)) / 175.0));
 			_properties.DamageTotalMult *= s;
 
 			if (!this.getContainer().getActor().isPlayerControlled())
