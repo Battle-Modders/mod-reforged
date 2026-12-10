@@ -3,8 +3,6 @@
 	// because dropping your Reach is a bad idea in this case
 	q.onEvaluate = @(__original) { function onEvaluate( _entity )
 	{
-		this.m.WeaponToEquip = null;
-
 		// If it were a ranged unit who swapped temporarily to melee, allow to switch back to ranged
 		// so that its ai agent's ranged ai behaviors can work properly (they usually require a ranged weapon equipped).
 		if (this.getAgent().getProperties().IsRangedUnit)
@@ -32,6 +30,8 @@
 			// If an enemy can reach us in 1 turn, don't swap to a ranged weapon
 			if (this.queryActorTurnsNearTarget(enemy.Actor, myTile, _entity).Turns <= 1)
 			{
+				// Vanilla sets this to null at the start of onEvaluate, so we have to do it if we do a custom return.
+				this.m.WeaponToEquip = null;
 				return ::Const.AI.Behavior.Score.Zero;
 			}
 		}
