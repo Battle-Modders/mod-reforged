@@ -3,7 +3,7 @@
 
 	q.onEquip = @() { function onEquip()
 	{
-		// Legacy subclasses call this parent before Modular Vanilla adds the base weapon's skills.
+		// Vanilla calls this.weapon.onEquip in this weapon so we fix it.
 		this.named_weapon.onEquip();
 	}}.onEquip;
 });
