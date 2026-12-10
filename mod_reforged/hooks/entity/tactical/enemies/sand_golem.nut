@@ -43,6 +43,25 @@
 		}));
 	}}.onInit;
 
+	// Vanilla adds Knockback Immunity to size 3 but doesn't show it anywhere.
+	// We add the Stalwart perk to show it.
+	// We use stack based add and remove to be compatible with mods that add this perk to all golems
+	q.grow = @(__original) { function grow( _instant = false )
+	{
+		if (this.m.Size == 2)
+			this.m.Skills.addByStack("scripts/skills/perks/perk_stalwart");
+
+		__original(_instant);
+	}}.grow;
+
+	q.shrink = @(__original) { function shrink( _instant = false )
+	{
+		if (this.m.Size == 3)
+			this.m.Skills.removeByStackByID("perk.stalwart");
+
+		__original(_instant);
+	}}.shrink;
+
 	q.getLootForTile = @(__original) { function getLootForTile( _killer, _loot )
 	{
 		local ret = __original(_killer, _loot);
