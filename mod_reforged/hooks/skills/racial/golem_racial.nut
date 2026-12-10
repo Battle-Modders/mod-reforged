@@ -81,16 +81,6 @@
 			}
 		]);
 
-		if (this.getContainer().getActor().getBaseProperties().IsImmuneToKnockBackAndGrab)
-		{
-			ret.push({
-				id = 29,
-				type = "text",
-				icon = "ui/icons/special.png",
-				text = "Immune to being knocked back or grabbed"
-			});
-		}
-
 		return ret;
 	}}.getTooltip;
 
