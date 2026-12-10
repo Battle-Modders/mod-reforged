@@ -57,7 +57,7 @@
 		local target = _targetTile.getEntity();
 		// skill.onUse triggers after paying fatigue cost
         // this can be float
-		local injuryCount = ::Math.max(0.01,(_user.getInitiative() - target.getInitiative())/75);
+		local count = ::Math.max(0.01, (_user.getInitiative() - target.getInitiative()) / 75);
 		local ret = this.attackEntity(_user, target);
 		local timeDelay = 200;
 		local followup = this.getContainer().getSkillByID("actives.rf_perforate_sword_thrust");
@@ -90,7 +90,7 @@
 		{
 			if (target.isAlive())
 			{
-				this.Sound.play(this.m.SoundOnUse[this.Math.rand(0, this.m.SoundOnUse.len() - 1)], this.Const.Sound.Volume.Skill, _user.getPos());
+				::Sound.play(::MSU.Array.rand(this.m.SoundOnUse), ::Const.Sound.Volume.Skill, _user.getPos());
 				followup.m.IsHidden = false;
 				followup.useForFree(target.getTile());
 				followup.m.IsHidden = true;
@@ -148,7 +148,7 @@
 		local user = this.m.Container.getActor();
 		local targetEntity = _targetTile.IsOccupiedByActor ? _targetTile.getEntity() : null;
 
-		local injuryCount = ::Math.ceil(::Math.max(0.01,(user.getInitiative() - this.getFatigueCost() * user.getCurrentProperties().FatigueToInitiativeRate - targetEntity.getInitiative())/75));
+		local count = ::Math.ceil(::Math.max(0.01, (user.getInitiative() - this.getFatigueCost() * user.getCurrentProperties().FatigueToInitiativeRate - targetEntity.getInitiative()) / 75));
 
 		ret.push({
 			icon = ::Reforged.NestedTooltips.getNestedSkillIcon(this, "entityID:" + this.getContainer().getActor().getID()),
