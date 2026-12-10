@@ -9,6 +9,7 @@
 		this.removeSelf = @() null;
 
 		local error = null;
+		// try/catch so we can revert the switcheroo safely if onAdded throws
 		try
 		{
 			this.onAdded();
