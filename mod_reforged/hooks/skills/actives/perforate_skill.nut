@@ -71,17 +71,17 @@
 				Skill = this,
 				SkillFollowUp = followup,
 				Target = target,
-				IsLast = injuryCount < 1
+				IsLast = count < 1
 			});
 
-			for (local i = 0; i < injuryCount; i = ++i)
+			for (local i = 0; i < count; i = ++i)
 			{
 				::Time.scheduleEvent(::TimeUnit.Virtual, timeDelay + ::Math.rand(0, 55), this.onAdditionalAttack, {
 					User = _user,
 					Skill = this,
 					SkillFollowUp = followup,
 					Target = target,
-					IsLast = i == injuryCount - 1
+					IsLast = i == count - 1
 				});
 				timeDelay = timeDelay + 150;
 			}
@@ -94,7 +94,7 @@
 				followup.m.IsHidden = false;
 				followup.useForFree(target.getTile());
 				followup.m.IsHidden = true;
-				for (local i = 0; i < injuryCount; i = ++i)
+				for (local i = 0; i < count; i = ++i)
 				{
 					followup.m.IsHidden = false;
 					followup.useForFree(target.getTile());
@@ -152,7 +152,7 @@
 
 		ret.push({
 			icon = ::Reforged.NestedTooltips.getNestedSkillIcon(this, "entityID:" + this.getContainer().getActor().getID()),
-			text = "Will perform " + injuryCount + " additional attacks"
+			text = "Will perform " + count + " additional attacks"
 		});
 
 		return ret;
