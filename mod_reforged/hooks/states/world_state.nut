@@ -1,7 +1,8 @@
 ::Reforged.HooksMod.hook("scripts/states/world_state", function(q) {
-	// Set only while showCombatDialog() runs: { Location = the location shown through scouting, or null }.
+	// Set only while showCombatDialog() runs: { Location = the joining location that hides its defenders, or null,
+	// IsScouted = whether its faction was scouted }.
 	// One is enough because at most one location joins a combat (see the VanillaFix below).
-	// The location hooks (isShowingDefenders, getTroops, onBeforeCombatStarted) use it so vanilla's showCombatDialog
+	// The location hooks (isShowingDefenders, getTroops, getCombatLocation, onBeforeCombatStarted) use it so vanilla's showCombatDialog
 	// gathers, merges and formats the troops while only seeing what was scouted.
 	q.m.RF_CombatDialogScouting <- null;
 
@@ -75,13 +76,14 @@
 	}}.onMouseInput;
 
 	// Lets vanilla list the scouted troops of a location that hides its defenders instead of showing
-	// "You can't make out who you'll be facing". See the location hooks for how the context is used.
+	// "You can't make out who you'll be facing", and adds a row for what the player doesn't know about it.
+	// See the location hooks for how the context is used.
 	q.showCombatDialog = @(__original) { function showCombatDialog( _isPlayerInitiated = true, _isCombatantsVisible = true, _allowFormationPicking = true, _properties = null, _pos = null )
 	{
 		if (_properties != null)
 			return __original(_isPlayerInitiated, _isCombatantsVisible, _allowFormationPicking, _properties, _pos);
 
-		local ctx = { Location = null };
+		local ctx = { Location = null, IsScouted = false };
 		this.m.RF_CombatDialogScouting = ctx;
 
 		// Temporarily wrap this dialog's show() so the rows are fixed up before anything else sees them,
@@ -98,20 +100,26 @@
 			// Drop the placeholder row of a location without revealed troops (see location.getTroops())
 			local entities = _entities.filter(@(_, _e) _e.Name != "__RF_SENTINEL__");
 
-			local revealed = ctx.Location.RF_getScoutedTroops();
-			if (revealed.NumRevealed < revealed.TotalTypes)
-			{
-				// WorldCombatDialog JS renders at most 7 rows; keep the unknown row visible at the end
-				if (entities.len() > 6)
-					entities = entities.slice(0, 6);
+			local lastRow = ctx.Location.RF_getCombatDialogUnknownRow(ctx.IsScouted);
 
-				local faction = ::World.FactionManager.getFaction(ctx.Location.getFaction());
-				entities.push({
-					Name = ctx.Location.RF_getUnknownGarrisonText(faction, revealed.UnrevealedUnitCount, true),
-					Icon = faction.RF_getScoutingIconName(),
-					Overlay = null
-				});
+			// WorldCombatDialog JS renders at most 7 rows and silently drops the rest, so name the dropped ones in the last row
+			local numOther = entities.len() - 6;
+			if (numOther > (lastRow == null ? 1 : 0))
+			{
+				entities = entities.slice(0, 6);
+				local text = numOther + " other enemy type" + (numOther == 1 ? "" : "s");
+				if (lastRow == null)
+				{
+					lastRow = { Name = text, Icon = "player_01_orientation", Overlay = null };
+				}
+				else
+				{
+					lastRow.Name += " and " + text;
+				}
 			}
+
+			if (lastRow != null)
+				entities.push(lastRow);
 
 			return original_show.call(this, entities, _allyBanners, _enemyBanners, _allowDisengage, _allowFormationPicking, _text, _image, _disengageText);
 		};

@@ -18,8 +18,9 @@
 	}}.onDeserialize;
 
 	// Always show defenders when dev spawns info is turned on.
-	// While world_state.showCombatDialog() runs, a location whose faction was scouted also shows its defenders, so vanilla
-	// lists it instead of hiding the whole fight; getTroops() then hands vanilla only the revealed troops.
+	// While world_state.showCombatDialog() runs, a hostile location that hides its defenders also counts as showing them.
+	// Otherwise vanilla stops gathering there and lists only the parties it found before, as if they were all enemies.
+	// getTroops() then hands vanilla only the revealed troops, and showCombatDialog() adds a row for what is still unknown.
 	// Vanilla calls this before any getTroops() or onBeforeCombatStarted() of a party, so this is where such a location is recorded.
 	q.isShowingDefenders = @(__original) { function isShowingDefenders()
 	{
@@ -33,18 +34,18 @@
 		if (ctx.Location != null)
 			return ::MSU.isEqual(ctx.Location, this);
 
-		if (this.isAlliedWithPlayer() || !this.RF_isScoutingFactionRevealed() || ::World.FactionManager.getFaction(this.getFaction()) == null)
+		if (this.isAlliedWithPlayer())
 			return false;
+
+		local isScouted = this.RF_isScoutingFactionRevealed() && ::World.FactionManager.getFaction(this.getFaction()) != null;
 
 		// Respawn stale or missing defenders the way vanilla does when the location becomes visible. This must happen
 		// before the location is recorded: vanilla's addTroop() pushes into getTroops(), which returns a copy afterwards.
-		if (this.m.Resources != 0)
+		if (isScouted && this.m.Resources != 0)
 			this.onVisibleToPlayer();
 
-		if (this.m.Troops.len() == 0)
-			return false;
-
 		ctx.Location = this;
+		ctx.IsScouted = isScouted;
 		return true;
 	}}.isShowingDefenders;
 
@@ -54,14 +55,30 @@
 		if (ctx == null || !::MSU.isEqual(ctx.Location, this))
 			return __original();
 
-		local troops = this.RF_getScoutedTroops().Troops;
+		// Without troops vanilla also leaves out the banner. If nothing else joins the combat, it shows "You can't make out
+		// who you'll be facing".
+		if (!ctx.IsScouted)
+			return [];
+
+		local scouted = this.RF_getScoutedTroops();
+		local troops = scouted.Troops;
 		// With no revealed troop vanilla would drop all banners and show "You can't make out who you'll be facing".
 		// This placeholder keeps the list non-empty; world_state.showCombatDialog() removes its row again.
-		if (troops.len() == 0)
+		if (troops.len() == 0 && scouted.TotalTypes != 0)
 			troops.push({ Script = "__RF_SENTINEL__", Variant = 1, ID = 0, Name = "__RF_SENTINEL__" });
 
 		return troops;
 	}}.getTroops;
+
+	// Keeps the fortifications of an unscouted location out of the combat dialog
+	q.getCombatLocation = @(__original) { function getCombatLocation()
+	{
+		local ctx = this.RF_getCombatDialogScouting();
+		if (ctx != null && !ctx.IsScouted && ::MSU.isEqual(ctx.Location, this))
+			return { Template = [null], Fortification = 0, ForceLineBattle = false };
+
+		return __original();
+	}}.getCombatLocation;
 
 	q.createDefenders = @(__original) { function createDefenders()
 	{
@@ -122,6 +139,24 @@
 					type = "text",
 					icon = faction.RF_getScoutingIcon(),
 					text = this.RF_getUnknownGarrisonText(faction, revealed.UnrevealedUnitCount)
+				});
+			}
+			else if (revealed.TotalTypes == 0)
+			{
+				garrisonEntries.push({
+					id = 20,
+					type = "text",
+					icon = "ui/orientation/player_01_orientation.png",
+					text = "No garrison"
+				});
+			}
+			else if (this.RF_canReceiveReinforcements())
+			{
+				garrisonEntries.push({
+					id = 20,
+					type = "text",
+					icon = faction.RF_getScoutingIcon(),
+					text = "Possible reinforcements"
 				});
 			}
 
@@ -204,14 +239,35 @@
 		return loc.Template[0] != null && loc.Fortification != 0 && !loc.ForceLineBattle;
 	}}.RF_hasFortifications;
 
-	// Only hostile, discovered, attackable locations that hide their defenders and have (or can spawn) troops can be scouted
+	// Only hostile, discovered, attackable locations that hide their defenders can be scouted.
+	// This includes abandoned camps, otherwise the missing scouting hint would give them away. Locations that have neither
+	// troops nor a spawn list aren't camps, e.g. legendary locations that only have an event.
 	q.RF_isScoutable <- { function RF_isScoutable()
 	{
 		if (!this.isAlive() || !this.isDiscovered() || !this.isAttackable() || this.getFaction() == 0 || this.isAlliedWithPlayer() || this.isShowingDefenders())
 			return false;
 
-		return this.m.Troops.len() != 0 || (this.m.IsSpawningDefenders && this.m.DefenderSpawnList != null && this.m.Resources != 0);
+		return this.m.Troops.len() != 0 || this.m.DefenderSpawnList != null;
 	}}.RF_isScoutable;
+
+	// Whether this location has no defenders and won't spawn any, e.g. the empty camp of the Free Greenskin Prisoners contract
+	q.RF_isAbandoned <- { function RF_isAbandoned()
+	{
+		return this.m.Troops.len() == 0 && (!this.m.IsSpawningDefenders || this.m.DefenderSpawnList == null || this.m.Resources == 0);
+	}}.RF_isAbandoned;
+
+	// Whether vanilla will replace the current defenders the next time the player looks at this location
+	q.RF_isGarrisonExpired <- { function RF_isGarrisonExpired()
+	{
+		return this.m.Troops.len() != 0 && this.m.IsSpawningDefenders && this.m.DefenderSpawnList != null && this.m.Resources != 0
+			&& (this.m.DefenderSpawnDay == 0 || ::World.getTime().Days - this.m.DefenderSpawnDay >= 10);
+	}}.RF_isGarrisonExpired;
+
+	// Whether onBeforeCombatStarted() can add troops to the existing ones. Overridden by the locations that do this.
+	q.RF_canReceiveReinforcements <- { function RF_canReceiveReinforcements()
+	{
+		return false;
+	}}.RF_canReceiveReinforcements;
 
 	q.RF_isPlayerNearby <- { function RF_isPlayerNearby()
 	{
@@ -229,6 +285,10 @@
 
 	q.RF_getScoutingScoreGarrison <- { function RF_getScoutingScoreGarrison()
 	{
+		// There is nothing left to scout. Not stored in the flag, so defenders that spawn here later aren't revealed.
+		if (this.RF_isScoutingFactionRevealed() && this.RF_isAbandoned())
+			return 100.0;
+
 		return this.getFlags().getAsFloat("RF_ScoutingScoreGarrison");
 	}}.RF_getScoutingScoreGarrison;
 
@@ -292,7 +352,7 @@
 
 			// Stage 2: logarithmic garrison scouting (fast early reveals, diminishing returns for the last unit types).
 			// Invert S(u) = 100 * ln(1 + k*u) / ln(1 + k) to recover normalized time u, advance u, then re-evaluate S(uNew).
-			if (factionScore >= 100.0 && garrisonScore < 100.0 && remaining > 0.0)
+			if (factionScore >= 100.0 && garrisonScore < 100.0 && remaining > 0.0 && !this.RF_isAbandoned())
 			{
 				flags.set("RF_ScoutingFactionRevealed", true);
 
@@ -304,6 +364,14 @@
 				flags.set("RF_ScoutingScoreGarrison", garrisonScore);
 			}
 			return;
+		}
+
+		// What was scouted about an expired garrison doesn't apply to the one that will replace it. This can't wait until
+		// createDefenders() because the player may be back nearby by then, which counts as watching the replacement.
+		if (garrisonScore > 0.0 && this.RF_isGarrisonExpired())
+		{
+			this.RF_resetGarrisonScouting();
+			garrisonScore = 0.0;
 		}
 
 		if (garrisonScore <= 0.0 && factionScore <= 0.0)
@@ -435,6 +503,29 @@
 		return ::MSU.isNull(::World.State) ? null : ::World.State.m.RF_CombatDialogScouting;
 	}}.RF_getCombatDialogScouting;
 
+	// The combat dialog row for what the player doesn't know about this location's defenders, or null
+	q.RF_getCombatDialogUnknownRow <- { function RF_getCombatDialogUnknownRow( _isScouted )
+	{
+		if (!_isScouted)
+		{
+			return {
+				Name = format("<span style=\"color:%s\">Unknown garrison</span>", ::Const.UI.Color.NegativeValue),
+				Icon = "player_01_orientation",
+				Overlay = null
+			};
+		}
+
+		local faction = ::World.FactionManager.getFaction(this.getFaction());
+		local revealed = this.RF_getScoutedTroops();
+		local name = null;
+		if (revealed.NumRevealed < revealed.TotalTypes)
+			name = this.RF_getUnknownGarrisonText(faction, revealed.UnrevealedUnitCount, true);
+		else if (revealed.TotalTypes != 0 && this.RF_canReceiveReinforcements())
+			name = "Possible reinforcements";
+
+		return name == null ? null : { Name = name, Icon = faction.RF_getScoutingIconName(), Overlay = null };
+	}}.RF_getCombatDialogUnknownRow;
+
 	// Formats the summary line for unrevealed defenders of a faction-revealed location, e.g. "Many unknown Brigands".
 	// _useHTML switches between MSU tooltip BBCode (location tooltip) and raw HTML (WorldCombatDialog).
 	q.RF_getUnknownGarrisonText <- { function RF_getUnknownGarrisonText( _faction, _unrevealedUnitCount, _useHTML = false )
@@ -460,8 +551,8 @@
 	}}.RF_getUnknownGarrisonText;
 });
 
-// Vanilla's showCombatDialog() never prepares a location that hides its defenders. Keep it that way for locations shown
-// through scouting: preparing spawns or adds troops (e.g. Reforged's Black Monolith adds reinforcements on every call),
+// Vanilla's showCombatDialog() never prepares a location that hides its defenders. Keep it that way for such a location
+// while we make it count as showing them: preparing spawns or adds troops (e.g. Reforged's Black Monolith adds reinforcements on every call),
 // and vanilla prepares the location again when the combat actually starts.
 // Hooked over the whole tree in the Late bucket so this also wraps subclasses that override onBeforeCombatStarted().
 ::Reforged.QueueBucket.Late.push(function() {

@@ -579,7 +579,8 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 				AllyBanners = _allyBanners,
 				EnemyBanners = _enemyBanners,
 				Text = _text,
-				ScoutedLocation = ::World.State.m.RF_CombatDialogScouting.Location,
+				Location = ::World.State.m.RF_CombatDialogScouting.Location,
+				IsScouted = ::World.State.m.RF_CombatDialogScouting.IsScouted,
 				Engage13 = ::Reforged.Text.getEngageEnemyNumber(13),
 				Engage7 = ::Reforged.Text.getEngageEnemyNumber(7),
 				Engage3 = ::Reforged.Text.getEngageEnemyNumber(3)
@@ -697,7 +698,19 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		loc.getFlags().set("RF_ScoutingScoreGarrison", 88.0); // floor(8 * 0.88) = 7 revealed, 1 unrevealed
 		captureCombatDialog(true, true);
 		::BBTest.assertEq(7, captured.Entities.len(), "should cap to 7 rows when unknown entry is present");
-		::BBTest.assertEq(format("<span style=\"color:%s\">An unknown</span> Orc", negColor), captured.Entities[6].Name, "unknown row must remain visible as last row");
+		::BBTest.assertEq(format("<span style=\"color:%s\">An unknown</span> Orc and 2 other enemy types", negColor), captured.Entities[6].Name, "unknown row must remain visible as last row and name the dropped ones");
+
+		// One revealed type less: 6 revealed + fortifications, so only one row is dropped
+		loc.getFlags().set("RF_ScoutingScoreGarrison", 76.0);
+		captureCombatDialog(true, true);
+		::BBTest.assertEq(7, captured.Entities.len());
+		::BBTest.assert(captured.Entities[6].Name.find("unknown</span> Orcs and 1 other enemy type") != null, "got: " + captured.Entities[6].Name);
+
+		// Everything revealed: 8 types + fortifications, nothing unknown
+		loc.getFlags().set("RF_ScoutingScoreGarrison", 100.0);
+		captureCombatDialog(true, true);
+		::BBTest.assertEq(7, captured.Entities.len());
+		::BBTest.assertEq("3 other enemy types", captured.Entities[6].Name);
 
 		// 8. Unscouted unique location (with an unscouted regular location at the same spot): vanilla unknown screen
 		loc.RF_resetScouting();
@@ -736,6 +749,18 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 			::BBTest.assert(captured.EnemyBanners.find(uniqueLoc.getBanner()) != null, "scouted Black Monolith should show its banner");
 			captureCombatDialog(true, true, uniqueLoc);
 			::BBTest.assertEq(countBefore, uniqueLoc.m.Troops.len(), "opening the combat dialog must not add Black Monolith reinforcements");
+
+			// Reinforcements are only mentioned once everything else is revealed, and only below the maximum number of troops
+			local getLastRow = @() captured.Entities[captured.Entities.len() - 1].Name;
+			::BBTest.assert(getLastRow().find("reinforcements") == null, "got: " + getLastRow());
+			uniqueLoc.getFlags().set("RF_ScoutingScoreGarrison", 100.0);
+			captureCombatDialog(true, true, uniqueLoc);
+			::BBTest.assert(getLastRow().find("Possible reinforcements") == 0, "got: " + getLastRow());
+			::BBTest.assert(hasTooltipText(uniqueLoc.getTooltip(), "Possible reinforcements"), "tooltip should mention reinforcements");
+			uniqueLoc.m.NumTroopsMax = countBefore;
+			captureCombatDialog(true, true, uniqueLoc);
+			::BBTest.assert(getLastRow().find("reinforcements") == null, "got: " + getLastRow());
+			::BBTest.assert(!hasTooltipText(uniqueLoc.getTooltip(), "Possible reinforcements"), "no reinforcements at the maximum");
 		}
 		catch (_ue)
 		{
@@ -762,7 +787,14 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 			captureCombatDialog(true, true);
 			local baselineLen = captured.Entities.len();
 			local baselineText = captured.Text;
-			::BBTest.assertEq(null, captured.ScoutedLocation, "baseline unscouted encounter should not show any location through scouting");
+			::BBTest.assert(::MSU.isEqual(captured.Location, loc), "the inner camp should be recorded");
+			::BBTest.assertEq(false, captured.IsScouted, "the inner camp isn't scouted");
+			::BBTest.assertEq("", baselineText);
+			::BBTest.assert(baselineLen >= 2, "the patrol should be listed");
+			::BBTest.assertEq(format("<span style=\"color:%s\">Unknown garrison</span>", negColor), captured.Entities[baselineLen - 1].Name, "the unscouted camp should be mentioned");
+			foreach (e in captured.Entities)
+				::BBTest.assert(e.Name != "Fortifications", "the fortifications of an unscouted camp should stay hidden");
+			::BBTest.assert(captured.EnemyBanners.find("banner_orcs_01") == null || patrol.getBanner() == "banner_orcs_01", "the banner of an unscouted camp should stay hidden");
 
 			// Add scouted outer camp at 1.5x CombatPlayerDistance (outside normal radius, inside 2x radius)
 			outerLoc = spawnTestLocation("scripts/entity/world/locations/orc_ruins_location", outerTile, ::Const.FactionType.Orcs);
@@ -772,9 +804,18 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 			outerLoc.getFlags().set("RF_ScoutingScoreGarrison", 100.0);
 
 			captureCombatDialog(true, true);
-			::BBTest.assertEq(null, captured.ScoutedLocation, "outer scouted camp outside CombatPlayerDistance must not be shown through scouting");
+			::BBTest.assert(::MSU.isEqual(captured.Location, loc), "outer scouted camp outside CombatPlayerDistance must not be shown through scouting");
 			::BBTest.assertEq(baselineLen, captured.Entities.len(), "outer scouted camp must not alter combat dialog entities for inner encounter");
 			::BBTest.assertEq(baselineText, captured.Text, "outer scouted camp must not alter combat dialog text for inner encounter");
+
+			// A scouted but abandoned camp adds no troop rows next to the patrol
+			local patrolRows = baselineLen - 1;
+			loc.m.Troops = [];
+			loc.getFlags().set("RF_ScoutingScoreFaction", 100.0);
+			loc.getFlags().set("RF_ScoutingFactionRevealed", true);
+			captureCombatDialog(true, true);
+			::BBTest.assertEq(patrolRows + 1, captured.Entities.len(), "patrol and fortifications");
+			::BBTest.assertEq("Fortifications", captured.Entities[0].Name);
 		}
 		catch (_me)
 		{
@@ -968,6 +1009,146 @@ local function captureOverlayBars()
 	}
 
 	player.setVisionRadius(oldVision);
+	devSetting.set(oldDev);
+	loc.die();
+	if (err != null)
+		throw err;
+}, { Phase = ::BBTest.Phase.World });
+
+::BBTest.add("location scouting: intel about an expired garrison is lost while away", function() {
+	local playerTile = ::World.State.getPlayer().getTile();
+	local devSetting = ::Reforged.Mod.ModSettings.getSetting("Dev_SpawnsInfo");
+	local oldDev = devSetting.getValue();
+	devSetting.set(false);
+
+	local nearLoc = spawnTestLocation("scripts/entity/world/locations/orc_ruins_location", findTileAtDistance(playerTile, 1, 2), ::Const.FactionType.Orcs);
+	local farLoc = spawnTestLocation("scripts/entity/world/locations/orc_ruins_location", findTileAtDistance(playerTile, 8, 12), ::Const.FactionType.Orcs);
+
+	local err = null;
+	try
+	{
+		foreach (loc in [nearLoc, farLoc])
+		{
+			loc.createDefenders();
+			loc.getFlags().set("RF_ScoutingScoreFaction", 100.0);
+			loc.getFlags().set("RF_ScoutingFactionRevealed", true);
+			loc.getFlags().set("RF_ScoutingScoreGarrison", 80.0);
+			loc.m.DefenderSpawnDay = ::World.getTime().Days - 9;
+			if (loc.m.DefenderSpawnDay == 0)
+				loc.m.DefenderSpawnDay = -1; // 0 means never spawned
+			loc.RF_updateScouting(0.01, false, 1.0);
+			::BBTest.assert(loc.RF_getScoutingScoreGarrison() > 79.0, "garrison that isn't expired should keep its score");
+
+			loc.m.DefenderSpawnDay = ::World.getTime().Days - 10;
+			loc.RF_updateScouting(0.01, false, 1.0);
+		}
+		::BBTest.assertNear(80.0, nearLoc.RF_getScoutingScoreGarrison(), 0.01, "a player nearby watches the replacement");
+		::BBTest.assertNear(0.0, farLoc.RF_getScoutingScoreGarrison(), 0.01, "expired garrison should lose its score while away");
+		::BBTest.assert(farLoc.RF_isScoutingFactionRevealed(), "the faction stays revealed");
+
+		// A garrison that hasn't spawned yet isn't expired
+		farLoc.m.Troops = [];
+		farLoc.getFlags().set("RF_ScoutingScoreGarrison", 80.0);
+		farLoc.RF_updateScouting(0.01, false, 1.0);
+		::BBTest.assert(farLoc.RF_getScoutingScoreGarrison() > 79.0, "garrison that never spawned should keep its score");
+	}
+	catch (_e)
+	{
+		err = _e;
+	}
+
+	devSetting.set(oldDev);
+	nearLoc.die();
+	farLoc.die();
+	if (err != null)
+		throw err;
+}, { Phase = ::BBTest.Phase.World });
+
+::BBTest.add("location scouting: abandoned camp isn't given away before its faction is scouted", function() {
+	local playerTile = ::World.State.getPlayer().getTile();
+	local devSetting = ::Reforged.Mod.ModSettings.getSetting("Dev_SpawnsInfo");
+	local oldDev = devSetting.getValue();
+	devSetting.set(false);
+	local cfg = ::Reforged.Config.Scouting;
+	local loc = spawnTestLocation("scripts/entity/world/locations/orc_ruins_location", findTileAtDistance(playerTile, 1, 2), ::Const.FactionType.Orcs);
+
+	local err = null;
+	try
+	{
+		loc.clearTroops();
+		loc.setResources(0);
+
+		::BBTest.assert(loc.RF_isScoutable(), "abandoned camp should be scoutable");
+		local tt = loc.getTooltip();
+		::BBTest.assert(hasTooltipText(tt, "Unknown garrison"), "unscouted abandoned camp should look like any other");
+		::BBTest.assertEq("Camp nearby to scout the garrison", findTooltipEntryByID(tt, 22).text);
+
+		loc.RF_updateScouting(cfg.FactionDurationSeconds * 0.5, true, 1.0);
+		::BBTest.assertNear(0.0, loc.RF_getScoutingScoreGarrison(), 0.01, "must not be given away at 50% faction");
+
+		loc.RF_updateScouting(cfg.FactionDurationSeconds, true, 1.0);
+		tt = loc.getTooltip();
+		::BBTest.assert(hasTooltipText(tt, "No garrison"), "scouted abandoned camp should say so");
+		::BBTest.assert(!hasTooltipText(tt, "Unknown garrison"), "Unknown garrison should be replaced");
+		::BBTest.assertEq("Scouted", findTooltipEntryByID(tt, 22).text);
+		::BBTest.assertEq(true, ::Reforged.ScoutingOverlay.getBarUIData(loc, ::Reforged.ScoutingOverlay.getCameraState(), true).complete, "bar should be complete");
+
+		// Defenders that move in later aren't known
+		loc.setResources(150);
+		loc.createDefenders();
+		::BBTest.assert(loc.m.Troops.len() != 0, "defenders should have spawned");
+		::BBTest.assertNear(0.0, loc.RF_getScoutingScoreGarrison(), 0.01, "new defenders must not be revealed");
+
+		// Legendary locations that only have an event have neither troops nor a spawn list
+		loc.m.Troops = [];
+		loc.m.DefenderSpawnList = null;
+		::BBTest.assert(!loc.RF_isScoutable(), "location without troops and spawn list should not be scoutable");
+	}
+	catch (_e)
+	{
+		err = _e;
+	}
+
+	devSetting.set(oldDev);
+	loc.die();
+	if (err != null)
+		throw err;
+}, { Phase = ::BBTest.Phase.World });
+
+::BBTest.add("location scouting: Dev_SpawnsInfo pauses scouting", function() {
+	local playerTile = ::World.State.getPlayer().getTile();
+	local devSetting = ::Reforged.Mod.ModSettings.getSetting("Dev_SpawnsInfo");
+	local oldDev = devSetting.getValue();
+	local assets = ::World.Assets;
+	local oldTime = assets.m.RF_LastScoutingUpdateTime;
+	local loc = spawnTestLocation("scripts/entity/world/locations/orc_ruins_location", findTileAtDistance(playerTile, 8, 12), ::Const.FactionType.Orcs);
+
+	local err = null;
+	try
+	{
+		local now = ::Time.getVirtualTimeF();
+		::BBTest.assert(now > 1.0, "virtual time should have advanced");
+		// Returns how much the garrison score decays in one update after a second
+		local update = function( _dev )
+		{
+			devSetting.set(_dev);
+			loc.getFlags().set("RF_ScoutingScoreFaction", 100.0);
+			loc.getFlags().set("RF_ScoutingFactionRevealed", true);
+			loc.getFlags().set("RF_ScoutingScoreGarrison", 60.0);
+			assets.m.RF_LastScoutingUpdateTime = now - 1.0;
+			assets.RF_updateLocationScouting();
+			::BBTest.assertNear(now, assets.m.RF_LastScoutingUpdateTime, 0.01, "the time should advance either way");
+			return 60.0 - loc.RF_getScoutingScoreGarrison();
+		}
+		::BBTest.assertNear(0.0, update(true), 0.0001, "no decay while the setting is on");
+		::BBTest.assert(update(false) > 0.0, "decay while the setting is off");
+	}
+	catch (_e)
+	{
+		err = _e;
+	}
+
+	assets.m.RF_LastScoutingUpdateTime = oldTime;
 	devSetting.set(oldDev);
 	loc.die();
 	if (err != null)

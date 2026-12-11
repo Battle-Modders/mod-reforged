@@ -47,6 +47,10 @@
 
 		this.m.RF_LastScoutingUpdateTime = now;
 
+		// This setting makes locations show their defenders, so they would count as not scoutable and lose their progress
+		if (::Reforged.Mod.ModSettings.getSetting("Dev_SpawnsInfo").getValue())
+			return;
+
 		local isCamping = this.isCamping();
 		local speedMult = this.m.RF_ScoutingSpeedMult;
 

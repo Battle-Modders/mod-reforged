@@ -70,6 +70,11 @@
 		}
 	}}.onBeforeCombatStarted;
 
+	q.RF_canReceiveReinforcements = @() { function RF_canReceiveReinforcements()
+	{
+		return this.m.NumTroopsToRecoverBeforeCombat > 0 && this.m.Troops.len() < this.m.NumTroopsMax;
+	}}.RF_canReceiveReinforcements;
+
 	// Reforged added function in this class
 	q.getTroopRecoveryPool <- { function getTroopRecoveryPool()
 	{
