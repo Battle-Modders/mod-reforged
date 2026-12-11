@@ -1,5 +1,5 @@
 ::Reforged.HooksMod.hook("scripts/skills/actives/lunge_skill", function(q) {
-	q.m.MeleeSkillAdd <- -20;
+	q.m.MeleeSkillAdd <- -10;
 
 	q.create = @(__original) { function create()
 	{
@@ -56,7 +56,7 @@
 				id = 9,
 				type = "text",
 				icon = "ui/tooltips/warning.png",
-				text = ::MSU.Text.colorNegative("Cannot be used while [rooted|Concept.Rooted]")
+				text = ::Reforged.Mod.Tooltips.parseString(::MSU.Text.colorNegative("Cannot be used while [rooted|Concept.Rooted]"))
 			});
 		}
 
