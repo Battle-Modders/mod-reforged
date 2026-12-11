@@ -74,7 +74,7 @@
 				IsLast = count < 1
 			});
 
-			for (local i = 0; i < count; i = ++i)
+			for (local i = 0; i < count; i++)
 			{
 				::Time.scheduleEvent(::TimeUnit.Virtual, timeDelay + ::Math.rand(0, 55), this.onAdditionalAttack, {
 					User = _user,
@@ -94,7 +94,7 @@
 				followup.m.IsHidden = false;
 				followup.useForFree(target.getTile());
 				followup.m.IsHidden = true;
-				for (local i = 0; i < count; i = ++i)
+				for (local i = 0; i < count; i++)
 				{
 					followup.m.IsHidden = false;
 					followup.useForFree(target.getTile());
