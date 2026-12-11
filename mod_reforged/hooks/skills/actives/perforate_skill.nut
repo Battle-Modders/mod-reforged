@@ -41,6 +41,18 @@
 		return ret;
 	}}.getTooltip;
 
+	q.onAdded = @(__original) { function onAdded()
+	{
+		__original();
+		this.getContainer().add(::new("scripts/skills/actives/rf_perforate_sword_thrust_skill"));
+	}}.onAdded;
+
+	q.onRemoved = @(__original) { function onRemoved()
+	{
+		__original();
+		this.getContainer().removeByID("actives.rf_perforate_sword_thrust");
+	}}.onRemoved;
+
 	q.onAfterUpdate = @() { function onAfterUpdate( _properties )
 	{
         // Use sword mastery instead of dagger
