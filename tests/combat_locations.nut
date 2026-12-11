@@ -298,6 +298,10 @@ local function enterOnly( _location )
 		_s.addLocation("Far", 60);
 		_s.addLocation("Near", 30);
 		_s.check("Near Party", engage, "undefended location and two camps");
+
+		// Undefended locations have no banner in the dialog and the properties
+		_s.check("Party", @() empty.onEnteringCombatWithPlayer(), "attack the undefended location next to two camps");
+		_s.check("Party", @() enterOnly(empty), "enter the undefended location next to two camps");
 	});
 }, { Phase = ::BBTest.Phase.World });
 

@@ -157,7 +157,8 @@
 	}}.RF_getAttackedUniqueLocation;
 
 	// Locations without defenders (e.g. a town that a contract made attackable) only count if there is no other, so they
-	// don't keep a real camp out of the combat.
+	// don't keep a real camp out of the combat. The location that the player entered always counts, otherwise a camp on the
+	// next tile would replace it.
 	// Then compares the tile distance first: the player enters a location from anywhere on its tile, so at the edge of the tile
 	// a location on the next tile could otherwise be nearer than the entered one.
 	q.RF_getNearestCombatLocation <- { function RF_getNearestCombatLocation( _entities, _pos )
@@ -173,7 +174,7 @@
 			if (!entity.isLocation() || entity.isLocationType(::Const.World.LocationType.Unique) || !entity.RF_canJoinCombat())
 				continue;
 
-			local hasDefenders = entity.RF_hasDefenders();
+			local hasDefenders = entity.RF_hasDefenders() || ::MSU.isEqual(entity, this.m.RF_CombatTarget);
 			if (ret != null && bestHasDefenders && !hasDefenders)
 				continue;
 
