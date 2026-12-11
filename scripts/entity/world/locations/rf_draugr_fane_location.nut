@@ -37,7 +37,7 @@ this.rf_draugr_fane_location <- ::inherit("scripts/entity/world/location", {
 			"loot/ancient_gold_coins_item",
 			"loot/gemstones_item",
 			"loot/gemstones_item",
-			"jeweled_crown_item"
+			"loot/jeweled_crown_item"
 		];
 
 		this.dropMoney(::Math.rand(3000, 6000), _lootTable);
