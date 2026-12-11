@@ -5,6 +5,11 @@
 	{
 		this.m.WeaponToEquip = null;
 
+		// If it were a ranged unit who swapped temporarily to melee, allow to switch back to ranged
+		// so that its ai agent's ranged ai behaviors can work properly (they usually require a ranged weapon equipped).
+		if (this.getAgent().getProperties().IsRangedUnit)
+			return __original(_entity);
+
 		local myTile = _entity.getTile();
 
 		foreach (enemy in this.getAgent().getKnownOpponents())
