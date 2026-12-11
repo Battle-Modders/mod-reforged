@@ -24,6 +24,12 @@
 	}}.isShowingDefenders;
 
 // New Functions
+	// Whether this location has defenders or vanilla's onBeforeCombatStarted() would spawn some
+	q.RF_hasDefenders <- { function RF_hasDefenders()
+	{
+		return this.m.Troops.len() != 0 || (this.m.IsSpawningDefenders && this.m.DefenderSpawnList != null && this.m.Resources != 0);
+	}}.RF_hasDefenders;
+
 	q.adjustBannerOffset <- { function adjustBannerOffset()	// This has to be called everytime that a brush for the banner sprite is set because that will reset the previous offset
 	{
 		if (this.hasSprite("location_banner"))

@@ -1,4 +1,8 @@
 ::Reforged.HooksMod.hook("scripts/states/world_state", function(q) {
+	// The entity that the player attacked or entered, or that attacked the player. Weak reference or null.
+	// Vanilla's LastEnteredLocation can't be used for this because it isn't updated when a party is fought.
+	q.m.RF_CombatTarget <- null;
+
 	q.startNewCampaign = @(__original) { function startNewCampaign()
 	{
 		__original();
@@ -47,4 +51,144 @@
 
 		return ret;
 	}}.onMouseInput;
+
+	// The enter events of some unique locations start the combat without calling onEnteringCombatWithPlayer()
+	q.enterLocation = @(__original) { function enterLocation( _location )
+	{
+		local oldTarget = this.m.RF_CombatTarget;
+		this.m.RF_CombatTarget = ::MSU.asWeakTableRef(_location);
+		local ret = __original(_location);
+		// Vanilla refuses to enter while e.g. a combat dialog is open, but a pending auto-enter retries every frame
+		if (ret == false)
+			this.m.RF_CombatTarget = oldTarget;
+		return ret;
+	}}.enterLocation;
+
+	// Also reset when the combat dialog closes, see world_combat_dialog.hide(). Some scripted combats don't open it.
+	q.onCombatFinished = @(__original) { function onCombatFinished()
+	{
+		this.m.RF_CombatTarget = null;
+		return __original();
+	}}.onCombatFinished;
+
+	// VanillaFix: Vanilla lets every location near a combat join it, and a nearby unique location (e.g. Black Monolith)
+	// replaces the party that the player is actually fighting. Now:
+	// - At most one location joins a combat: the nearest one that isn't unique.
+	// - A unique location only joins when the player attacks it directly, and then nothing else joins.
+	// Vanilla gathers the combatants with ::World.getAllEntitiesAtPos(), both here and in getLocalCombatProperties(),
+	// so we filter its result while vanilla does that.
+	q.showCombatDialog = @(__original) { function showCombatDialog( _isPlayerInitiated = true, _isCombatantsVisible = true, _allowFormationPicking = true, _properties = null, _pos = null )
+	{
+		if (_properties != null)
+			return __original(_isPlayerInitiated, _isCombatantsVisible, _allowFormationPicking, _properties, _pos);
+
+		if (_pos == null)
+			_pos = this.m.Player.getPos();
+
+		return this.RF_callWithCombatFilter(_pos, @() __original(_isPlayerInitiated, _isCombatantsVisible, _allowFormationPicking, _properties, _pos));
+	}}.showCombatDialog;
+
+	// VanillaFix: See showCombatDialog()
+	q.getLocalCombatProperties = @(__original) { function getLocalCombatProperties( _pos, _ignoreNoEnemies = false )
+	{
+		return this.RF_callWithCombatFilter(_pos, @() __original(_pos, _ignoreNoEnemies));
+	}}.getLocalCombatProperties;
+
+	// Calls _func while we change ::World.getAllEntitiesAtPos() to leave out the entities that may not join a combat at _pos
+	q.RF_callWithCombatFilter <- { function RF_callWithCombatFilter( _pos, _func )
+	{
+		local state = this;
+		local unique = this.RF_getAttackedUniqueLocation(_pos);
+		// Kept between queries, because vanilla repeats the query with a larger radius if there is an ongoing battle
+		local nearest = null;
+
+		local original_getAllEntitiesAtPos = ::World.getAllEntitiesAtPos;
+		::World.getAllEntitiesAtPos = function( _queryPos, _radius )
+		{
+			local entities = original_getAllEntitiesAtPos.call(::World, _queryPos, _radius);
+			// Leave unrelated queries alone, e.g. from callbacks
+			if (_queryPos.X != _pos.X || _queryPos.Y != _pos.Y)
+				return entities;
+
+			if (unique != null)
+				return entities.filter(@(_, _e) _e.isPlayerControlled() || ::MSU.isEqual(_e, unique));
+
+			if (nearest == null)
+				nearest = state.RF_getNearestCombatLocation(entities, _pos);
+
+			return entities.filter(@(_, _e) !_e.isLocation() || !_e.RF_canJoinCombat() || ::MSU.isEqual(_e, nearest));
+		};
+
+		local ret = null;
+		local err = null;
+		try
+		{
+			ret = _func();
+		}
+		catch (_e)
+		{
+			err = _e;
+		}
+
+		::World.getAllEntitiesAtPos = original_getAllEntitiesAtPos;
+		if (err != null)
+			throw err;
+
+		return ret;
+	}}.RF_callWithCombatFilter;
+
+	// The unique location that the player is attacking at _pos, or null
+	q.RF_getAttackedUniqueLocation <- { function RF_getAttackedUniqueLocation( _pos )
+	{
+		if (::MSU.isNull(this.m.RF_CombatTarget))
+			return null;
+
+		local target = this.m.RF_CombatTarget.get();
+		if (!target.isLocation() || !target.isLocationType(::Const.World.LocationType.Unique) || !target.RF_canJoinCombat())
+			return null;
+
+		foreach (entity in ::World.getAllEntitiesAtPos(_pos, ::Const.World.CombatSettings.CombatPlayerDistance))
+		{
+			if (::MSU.isEqual(entity, target))
+				return target;
+		}
+
+		return null;
+	}}.RF_getAttackedUniqueLocation;
+
+	// Locations without defenders (e.g. a town that a contract made attackable) only count if there is no other, so they
+	// don't keep a real camp out of the combat. The location that the player entered always counts, otherwise a camp on the
+	// next tile would replace it.
+	// Then compares the tile distance first: the player enters a location from anywhere on its tile, so at the edge of the tile
+	// a location on the next tile could otherwise be nearer than the entered one.
+	q.RF_getNearestCombatLocation <- { function RF_getNearestCombatLocation( _entities, _pos )
+	{
+		local tile = ::World.getTile(::World.worldToTile(_pos));
+		local ret = null;
+		local bestHasDefenders = false;
+		local bestTileDistance = 0;
+		local bestDistance = 0;
+
+		foreach (entity in _entities)
+		{
+			if (!entity.isLocation() || entity.isLocationType(::Const.World.LocationType.Unique) || !entity.RF_canJoinCombat())
+				continue;
+
+			local hasDefenders = entity.RF_hasDefenders() || ::MSU.isEqual(entity, this.m.RF_CombatTarget);
+			if (ret != null && bestHasDefenders && !hasDefenders)
+				continue;
+
+			local tileDistance = tile.getDistanceTo(entity.getTile());
+			local distance = ::getVecDistance(_pos, entity.getPos());
+			if (ret == null || hasDefenders != bestHasDefenders || tileDistance < bestTileDistance || (tileDistance == bestTileDistance && distance < bestDistance))
+			{
+				ret = entity;
+				bestHasDefenders = hasDefenders;
+				bestTileDistance = tileDistance;
+				bestDistance = distance;
+			}
+		}
+
+		return ret;
+	}}.RF_getNearestCombatLocation;
 });
