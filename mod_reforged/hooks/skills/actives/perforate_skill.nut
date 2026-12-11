@@ -1,5 +1,6 @@
 ::Reforged.HooksMod.hook("scripts/skills/actives/perforate_skill", function(q) {
 	q.m.MeleeSkillAdd <- -10;
+	q.m.__RF_InitiativeBeforeUse <- 0;
 
 	q.create = @(__original) { function create()
 	{
@@ -62,6 +63,15 @@
 		}
 	}}.onAfterUpdate;
 
+	q.onBeforeAnySkillExecuted = @(__original) { function onBeforeAnySkillExecuted( _skill, _targetTile, _targetEntity, _forFree )
+	{
+		if (_skill == this)
+		{
+			// Save the Initiative before skill use because onUse is triggered after building Fatigue from skill use
+			this.m.__RF_InitiativeBeforeUse = this.getContainer().getActor().getInitiative();
+		}
+	}}.onBeforeAnySkillExecuted;
+
     // Overwrite to change injury into init difference
 	q.onUse = @() { function onUse( _user, _targetTile )
 	{
@@ -69,7 +79,7 @@
 		local target = _targetTile.getEntity();
 		// skill.onUse triggers after paying fatigue cost
         // this can be float
-		local count = this.getAttackCount(target) - 2; // -2 because count here represents number of attacks beyond the standard 2
+		local count = this.getAttackCount(target, this.m.__RF_InitiativeBeforeUse) - 2; // -2 because count here represents number of attacks beyond the standard 2
 		local ret = this.attackEntity(_user, target);
 		local timeDelay = 200;
 		local followup = this.getContainer().getSkillByID("actives.rf_perforate_sword_thrust");
@@ -170,12 +180,16 @@
 		return ret;
 	}}.getHitFactors;
 
-	q.getAttackCount <- { function getAttackCount( _targetEntity )
+	q.getAttackCount <- { function getAttackCount( _targetEntity, _initiative = null )
 	{
 		if (_targetEntity == null || ::MSU.isNull(this.getContainer()) || ::MSU.isNull(this.getContainer().getActor()))
 			return 2;
 
-		local user = this.getContainer().getActor();
-		return ::Math.ceil(::Math.max(0.01, (user.getInitiative() - this.getFatigueCost() * user.getCurrentProperties().FatigueToInitiativeRate - targetEntity.getInitiative()) / 75));
+		if (_initiative == null)
+		{
+			_initiative = this.getContainer().getActor().getInitiative();
+		}
+
+		return 2 + ::Math.floor(::Math.max(0, _initiative - targetEntity.getInitiative()) / 75);
 	}}.getAttackCount;
 });
