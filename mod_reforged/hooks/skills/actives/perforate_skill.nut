@@ -64,7 +64,7 @@
 
 		if ((::Tactical.TurnSequenceBar.getActiveEntity() == null || ::Tactical.TurnSequenceBar.getActiveEntity().getID() == _user.getID()) && (!_user.isHiddenToPlayer() || _targetTile.IsVisibleForPlayer))
 		{
-			this.m.IsDoingAttackMove = false;
+			// this.m.IsDoingAttackMove = false;
 			this.getContainer().setBusy(true);
 			::Time.scheduleEvent(::TimeUnit.Virtual, 150, this.onAdditionalAttack, {
 				User = _user,
@@ -125,7 +125,7 @@
 
 		if (isLast)
 		{
-			skill.m.IsDoingAttackMove = true;
+			// skill.m.IsDoingAttackMove = true;
 			skill.getContainer().setBusy(false);
 		}
 	}}.onAdditionalAttack;
