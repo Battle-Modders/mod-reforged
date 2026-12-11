@@ -87,8 +87,8 @@ this.rf_beckon_skill <- ::inherit("scripts/skills/skill", {
 		ret.push({
 			id = 12,
 			type = "text",
-			icon = "ui/icons/vision.png",
-			text = ::Reforged.Mod.Tooltips.parseString("Will use [$ $|Skill+charm_skill] instead in melee range")
+			icon = "ui/icons/warning.png",
+			text = "Cannot be used against adjacent targets"
 		});
 
 		return ret;
