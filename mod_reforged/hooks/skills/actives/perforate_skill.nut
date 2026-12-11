@@ -57,7 +57,7 @@
 		local target = _targetTile.getEntity();
 		// skill.onUse triggers after paying fatigue cost
         // this can be float
-		local count = ::Math.max(0.01, (_user.getInitiative() - target.getInitiative()) / 75);
+		local count = this.getAttackCount(target) - 2; // -2 because count here represents number of attacks beyond the standard 2
 		local ret = this.attackEntity(_user, target);
 		local timeDelay = 200;
 		local followup = this.getContainer().getSkillByID("actives.rf_perforate_sword_thrust");
@@ -145,16 +145,24 @@
 	q.getHitFactors = @() { function getHitFactors( _targetTile )
 	{
 		local ret = this.skill.getHitFactors(_targetTile);
-		local user = this.m.Container.getActor();
 		local targetEntity = _targetTile.IsOccupiedByActor ? _targetTile.getEntity() : null;
-
-		local count = ::Math.ceil(::Math.max(0.01, (user.getInitiative() - this.getFatigueCost() * user.getCurrentProperties().FatigueToInitiativeRate - targetEntity.getInitiative()) / 75));
-
-		ret.push({
-			icon = ::Reforged.NestedTooltips.getNestedSkillIcon(this, "entityID:" + this.getContainer().getActor().getID()),
-			text = "Will perform " + count + " additional attacks"
-		});
-
+		local count = this.getAttackCount();
+		if (count > 1)
+		{
+			ret.push({
+				icon = ::Reforged.Mod.Tooltips.parseString(::Reforged.NestedTooltips.getNestedSkillIcon(this, "entityID:" + this.getContainer().getActor().getID())),
+				text = ::Reforged.Mod.Tooltips.parseString(count + "x " + ::Reforged.NestedTooltips.getNestedSkillName(this, "entityID:" + this.getContainer().getActor().getID()))
+			});
+		}
 		return ret;
-	}}.getHitFactors
+	}}.getHitFactors;
+
+	q.getAttackCount <- { function getAttackCount( _targetEntity )
+	{
+		if (_targetEntity == null || ::MSU.isNull(this.getContainer()) || ::MSU.isNull(this.getContainer().getActor()))
+			return 2;
+
+		local user = this.getContainer().getActor();
+		return ::Math.ceil(::Math.max(0.01, (user.getInitiative() - this.getFatigueCost() * user.getCurrentProperties().FatigueToInitiativeRate - targetEntity.getInitiative()) / 75));
+	}}.getAttackCount;
 });
