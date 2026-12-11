@@ -44,6 +44,9 @@
 		if (isScouted && this.m.Resources != 0)
 			this.onVisibleToPlayer();
 
+		if (isScouted)
+			this.RF_prepareForCombat();
+
 		ctx.Location = this;
 		ctx.IsScouted = isScouted;
 		return true;
@@ -84,6 +87,7 @@
 	{
 		local hadTroops = this.m.Troops.len() != 0;
 		__original();
+		this.getFlags().remove("RF_IsPreparedForCombat");
 		// Regenerated defenders invalidate garrison intel (but not on the initial spawn), unless the player is watching nearby
 		if (hadTroops && !this.RF_isPlayerNearby())
 			this.RF_resetGarrisonScouting();
@@ -103,6 +107,7 @@
 	q.clearTroops = @(__original) { function clearTroops()
 	{
 		__original();
+		this.getFlags().remove("RF_IsPreparedForCombat");
 		this.RF_resetGarrisonScouting();
 	}}.clearTroops;
 
@@ -112,6 +117,7 @@
 		// If surviving defenders despawn after combat, next engagement will spawn fresh ones
 		if (this.m.IsDespawningDefenders)
 		{
+			this.getFlags().remove("RF_IsPreparedForCombat");
 			this.RF_resetGarrisonScouting();
 		}
 	}}.onCombatWon;
@@ -148,15 +154,6 @@
 					type = "text",
 					icon = "ui/orientation/player_01_orientation.png",
 					text = "No garrison"
-				});
-			}
-			else if (this.RF_canReceiveReinforcements())
-			{
-				garrisonEntries.push({
-					id = 20,
-					type = "text",
-					icon = faction.RF_getScoutingIcon(),
-					text = "Possible reinforcements"
 				});
 			}
 
@@ -263,11 +260,18 @@
 			&& (this.m.DefenderSpawnDay == 0 || ::World.getTime().Days - this.m.DefenderSpawnDay >= 10);
 	}}.RF_isGarrisonExpired;
 
-	// Whether onBeforeCombatStarted() can add troops to the existing ones. Overridden by the locations that do this.
-	q.RF_canReceiveReinforcements <- { function RF_canReceiveReinforcements()
+	// Some locations add troops in onBeforeCombatStarted(), e.g. the Black Monolith. To show the player the troops they will
+	// actually fight, we call it when the combat dialog opens and skip the call when the combat starts (see the hook at the
+	// end of this file). So it still runs once per combat, and reopening the dialog neither adds nor rerolls anything.
+	q.RF_prepareForCombat <- { function RF_prepareForCombat()
 	{
-		return false;
-	}}.RF_canReceiveReinforcements;
+		// Vanilla destroys locations that have no troops at this point, so leave those for the actual combat
+		if (this.m.Troops.len() == 0 || this.getFlags().has("RF_IsPreparedForCombat"))
+			return;
+
+		this.onBeforeCombatStarted();
+		this.getFlags().set("RF_IsPreparedForCombat", true);
+	}}.RF_prepareForCombat;
 
 	q.RF_isPlayerNearby <- { function RF_isPlayerNearby()
 	{
@@ -520,8 +524,6 @@
 		local name = null;
 		if (revealed.NumRevealed < revealed.TotalTypes)
 			name = this.RF_getUnknownGarrisonText(faction, revealed.UnrevealedUnitCount, true);
-		else if (revealed.TotalTypes != 0 && this.RF_canReceiveReinforcements())
-			name = "Possible reinforcements";
 
 		return name == null ? null : { Name = name, Icon = faction.RF_getScoutingIconName(), Overlay = null };
 	}}.RF_getCombatDialogUnknownRow;
@@ -551,9 +553,9 @@
 	}}.RF_getUnknownGarrisonText;
 });
 
-// Vanilla's showCombatDialog() never prepares a location that hides its defenders. Keep it that way for such a location
-// while we make it count as showing them: preparing spawns or adds troops (e.g. Reforged's Black Monolith adds reinforcements on every call),
-// and vanilla prepares the location again when the combat actually starts.
+// Vanilla's showCombatDialog() never calls this for a location that hides its defenders. Keep it that way for such a
+// location while we make it count as showing them. A scouted one was already prepared by RF_prepareForCombat(), which also
+// replaces the call when the combat actually starts.
 // Hooked over the whole tree in the Late bucket so this also wraps subclasses that override onBeforeCombatStarted().
 ::Reforged.QueueBucket.Late.push(function() {
 	::Reforged.HooksMod.hookTree("scripts/entity/world/location", function(q) {
@@ -562,6 +564,17 @@
 			local ctx = this.RF_getCombatDialogScouting();
 			if (ctx != null && ::MSU.isEqual(ctx.Location, this))
 				return;
+
+			if (this.getFlags().has("RF_IsPreparedForCombat"))
+			{
+				// The combat dialog can get here if the location shows its defenders by now, e.g. through Dev_SpawnsInfo
+				if (ctx != null)
+					return;
+
+				this.getFlags().remove("RF_IsPreparedForCombat");
+				if (this.m.Troops.len() != 0 && !this.RF_isGarrisonExpired())
+					return;
+			}
 
 			return __original();
 		}}.onBeforeCombatStarted;
