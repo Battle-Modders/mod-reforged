@@ -723,8 +723,8 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 			::BBTest.assert(captured.Text.len() > 0, "unscouted unique location should show vanilla unknown text");
 			::BBTest.assertEq(0, captured.EnemyBanners.len(), "unscouted unique location should show no enemy banner");
 
-			// 9. Scouted Black Monolith: the dialog must not prepare the location. Reforged's Black Monolith adds
-			// reinforcements in onBeforeCombatStarted(), which vanilla only calls when the combat actually starts.
+			// 9. Scouted Black Monolith: it adds reinforcements in onBeforeCombatStarted(). That must happen once per combat,
+			// when the dialog opens, so the dialog lists the troops that the player will fight.
 			uniqueLoc.getFlags().set("RF_ScoutingScoreFaction", 100.0);
 			uniqueLoc.getFlags().set("RF_ScoutingFactionRevealed", true);
 			uniqueLoc.getFlags().set("RF_ScoutingScoreGarrison", 50.0);
@@ -747,20 +747,36 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 			::BBTest.assert(captured.Entities.len() > 0, "scouted Black Monolith should show preview entries");
 			::BBTest.assertEq("", captured.Text);
 			::BBTest.assert(captured.EnemyBanners.find(uniqueLoc.getBanner()) != null, "scouted Black Monolith should show its banner");
-			captureCombatDialog(true, true, uniqueLoc);
-			::BBTest.assertEq(countBefore, uniqueLoc.m.Troops.len(), "opening the combat dialog must not add Black Monolith reinforcements");
+			local prepared = clone uniqueLoc.m.Troops;
+			::BBTest.assert(prepared.len() > countBefore, "opening the dialog should add the reinforcements");
+			local assertSameTroops = function( _when )
+			{
+				::BBTest.assertEq(prepared.len(), uniqueLoc.m.Troops.len(), _when + ": number of troops");
+				foreach (i, t in prepared)
+					::BBTest.assert(uniqueLoc.m.Troops[i] == t, _when + ": different troops");
+			}
 
-			// Reinforcements are only mentioned once everything else is revealed, and only below the maximum number of troops
-			local getLastRow = @() captured.Entities[captured.Entities.len() - 1].Name;
-			::BBTest.assert(getLastRow().find("reinforcements") == null, "got: " + getLastRow());
-			uniqueLoc.getFlags().set("RF_ScoutingScoreGarrison", 100.0);
+			// Below the maximum again, so another preparation would be noticed
+			prepared.resize(countBefore);
+			uniqueLoc.m.Troops.resize(countBefore);
 			captureCombatDialog(true, true, uniqueLoc);
-			::BBTest.assert(getLastRow().find("Possible reinforcements") == 0, "got: " + getLastRow());
-			::BBTest.assert(hasTooltipText(uniqueLoc.getTooltip(), "Possible reinforcements"), "tooltip should mention reinforcements");
-			uniqueLoc.m.NumTroopsMax = countBefore;
+			assertSameTroops("reopened dialog");
+			devSetting.set(true);
 			captureCombatDialog(true, true, uniqueLoc);
-			::BBTest.assert(getLastRow().find("reinforcements") == null, "got: " + getLastRow());
-			::BBTest.assert(!hasTooltipText(uniqueLoc.getTooltip(), "Possible reinforcements"), "no reinforcements at the maximum");
+			devSetting.set(false);
+			assertSameTroops("reopened dialog with Dev_SpawnsInfo");
+			uniqueLoc.onBeforeCombatStarted();
+			assertSameTroops("combat start");
+			uniqueLoc.onBeforeCombatStarted();
+			::BBTest.assert(uniqueLoc.m.Troops.len() > countBefore, "the next combat should add reinforcements again");
+
+			// Replacing the garrison also forgets the preparation
+			captureCombatDialog(true, true, uniqueLoc);
+			::BBTest.assert(uniqueLoc.getFlags().has("RF_IsPreparedForCombat"), "should be prepared");
+			local troops = uniqueLoc.m.Troops;
+			uniqueLoc.clearTroops();
+			::BBTest.assert(!uniqueLoc.getFlags().has("RF_IsPreparedForCombat"), "cleared garrison should not count as prepared");
+			uniqueLoc.m.Troops = troops;
 		}
 		catch (_ue)
 		{
@@ -1115,7 +1131,9 @@ local function captureOverlayBars()
 		throw err;
 }, { Phase = ::BBTest.Phase.World });
 
-::BBTest.add("location scouting: Dev_SpawnsInfo pauses scouting", function() {
+// A separate function because closures can't read the locals of a generator (a test that yields)
+local function checkDevSpawnsInfoPause()
+{
 	local playerTile = ::World.State.getPlayer().getTile();
 	local devSetting = ::Reforged.Mod.ModSettings.getSetting("Dev_SpawnsInfo");
 	local oldDev = devSetting.getValue();
@@ -1127,7 +1145,6 @@ local function captureOverlayBars()
 	try
 	{
 		local now = ::Time.getVirtualTimeF();
-		::BBTest.assert(now > 1.0, "virtual time should have advanced");
 		// Returns how much the garrison score decays in one update after a second
 		local update = function( _dev )
 		{
@@ -1153,4 +1170,14 @@ local function captureOverlayBars()
 	loc.die();
 	if (err != null)
 		throw err;
+}
+
+::BBTest.add("location scouting: Dev_SpawnsInfo pauses scouting", function() {
+	// The test goes back one second, and virtual time restarts when a campaign is loaded
+	local wasPaused = ::World.State.isPaused();
+	::World.State.setPause(false);
+	yield ::BBTest.waitUntil(@(_c) ::Time.getVirtualTimeF() > 1.5, 10000, "virtual time to advance", {});
+	::World.State.setPause(wasPaused);
+
+	checkDevSpawnsInfoPause();
 }, { Phase = ::BBTest.Phase.World });
