@@ -890,3 +890,86 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 	if (err != null)
 		throw err;
 }, { Phase = ::BBTest.Phase.World });
+
+// Runs one overlay frame and returns the bars it sends to JS, or null if it sends none.
+// A separate function because closures can't read the locals of a generator (a test that yields).
+local function captureOverlayBars()
+{
+	local overlay = ::Reforged.ScoutingOverlay;
+	local sent = { Bars = null };
+	local original_callJS = overlay.callJS;
+	overlay.callJS = function( _function, _data )
+	{
+		if (_function == "RF_setScoutingBars")
+			sent.Bars = _data;
+	};
+
+	local err = null;
+	try
+	{
+		overlay.reset();
+		overlay.onFrame();
+	}
+	catch (_e)
+	{
+		err = _e;
+	}
+
+	overlay.callJS = original_callJS;
+	overlay.reset();
+	if (err != null)
+		throw err;
+	return sent.Bars;
+}
+
+// At night the vision radius can shrink below the scouting distance: scouting continues, so the bar must stay
+::BBTest.add("location scouting: overlay bar stays while location is out of vision", function() {
+	local player = ::World.State.getPlayer();
+	local tile = findTileAtDistance(player.getTile(), 2, ::Reforged.Config.Scouting.MaxTileDistance);
+	::BBTest.assert(tile != null, "could not find free nearby tile");
+
+	local devSetting = ::Reforged.Mod.ModSettings.getSetting("Dev_SpawnsInfo");
+	local oldDev = devSetting.getValue();
+	devSetting.set(false);
+
+	local loc = spawnTestLocation("scripts/entity/world/locations/orc_ruins_location", tile, ::Const.FactionType.Orcs);
+	local oldVision = player.m.VisionRadius;
+	local wasPaused = ::World.State.isPaused();
+
+	player.setVisionRadius(1.0);
+	::World.State.setPause(false);
+	yield ::BBTest.waitUntil(@(_c) _c.Loc.isHiddenToPlayer(), 10000, "location goes out of vision", { Loc = loc });
+	::World.State.setPause(wasPaused);
+
+	local err = null;
+	try
+	{
+		loc.RF_updateScouting(1.0, true, 1.0);
+		::BBTest.assert(loc.RF_getScoutingScoreFaction() > 0.0, "scouting should progress without vision");
+
+		local bars = captureOverlayBars();
+		::BBTest.assert(loc.isHiddenToPlayer(), "location should still be out of vision");
+		::BBTest.assert(bars != null, "overlay should send bars for a location out of vision");
+		local hasBar = false;
+		foreach (b in bars)
+		{
+			if (b.id == loc.getID())
+				hasBar = true;
+		}
+		::BBTest.assert(hasBar, "location out of vision should have a bar");
+
+		// Undiscovered locations must not be given away
+		loc.setDiscovered(false);
+		::BBTest.assert(::Reforged.ScoutingOverlay.getNearbyScoutableLocations().find(loc) == null, "undiscovered location should not have a bar");
+	}
+	catch (_e)
+	{
+		err = _e;
+	}
+
+	player.setVisionRadius(oldVision);
+	devSetting.set(oldDev);
+	loc.die();
+	if (err != null)
+		throw err;
+}, { Phase = ::BBTest.Phase.World });

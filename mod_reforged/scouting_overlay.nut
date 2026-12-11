@@ -61,12 +61,14 @@
 		return true;
 	}
 
+	// Doesn't check isHiddenToPlayer(): scouting doesn't need vision, and at night the vision radius can be smaller
+	// than the scouting distance. RF_isScoutable() already excludes undiscovered locations.
 	function getNearbyScoutableLocations()
 	{
 		local ret = [];
 		foreach (loc in ::World.EntityManager.getLocations())
 		{
-			if (!::MSU.isNull(loc) && !loc.isHiddenToPlayer() && loc.RF_isScoutable() && loc.RF_isPlayerNearby())
+			if (!::MSU.isNull(loc) && loc.RF_isScoutable() && loc.RF_isPlayerNearby())
 				ret.push(loc);
 		}
 		return ret;
@@ -187,7 +189,7 @@
 		local bars = [];
 		foreach (loc in locations)
 		{
-			if (!::MSU.isNull(loc) && !loc.isHiddenToPlayer() && loc.RF_isScoutable())
+			if (!::MSU.isNull(loc) && loc.RF_isScoutable())
 				bars.push(this.getBarUIData(loc, camera, isCamping));
 		}
 
