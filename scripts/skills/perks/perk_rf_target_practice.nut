@@ -27,7 +27,7 @@ this.perk_rf_target_practice <- ::inherit("scripts/skills/skill", {
 		if (_targetEntity == null || !_skill.isRanged() || !_skill.m.IsWeaponSkill || !this.isEnabled())
 			return;
 
-		if (_targetEntity.isArmedWithRangedWeapon() || ::Const.Tactical.Common.getBlockedTiles(this.getContainer().getActor().getTile(), _targetEntity.getTile(), this.getContainer().getActor().getFaction()).len() == 0);
+		if (_targetEntity.isArmedWithRangedWeapon() || ::Const.Tactical.Common.getBlockedTiles(this.getContainer().getActor().getTile(), _targetEntity.getTile(), this.getContainer().getActor().getFaction()).len() == 0)
 		{
 			_properties.RangedSkill += this.m.RangedSkillBonus;
 		}
