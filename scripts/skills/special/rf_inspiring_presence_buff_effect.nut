@@ -102,7 +102,7 @@ this.rf_inspiring_presence_buff_effect <- ::inherit("scripts/skills/skill", {
 
 	function onCombatFinished()
 	{
-		this.skill.onCombatFinished;
+		this.skill.onCombatFinished();
 		this.m.IsInEffect = false;
 		this.m.IsStartingTurn = false;
 	}
