@@ -20,9 +20,13 @@ local parties = [
 						{
 							return base.getSpawnWeight() * 2.0;
 						}
-						else (this.getTopParty().getStartingResources() >= 280)
+						else if (this.getTopParty().getStartingResources() >= 280)
 						{
 							return base.getSpawnWeight() * 1.2;
+						}
+						else
+						{
+							return base.getSpawnWeight();
 						}
 					}
 				},
