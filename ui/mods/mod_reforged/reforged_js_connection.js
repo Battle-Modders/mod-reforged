@@ -13,3 +13,10 @@ Object.defineProperty(ReforgedJSConnection.prototype, 'constructor', {
 });
 
 registerScreen(Reforged.JSConnectionID, new ReforgedJSConnection());
+
+// The equipped item's tooltip for the item comparison: { Tooltip, TooltipParams } or null
+ReforgedJSConnection.prototype.queryItemComparisonTooltip = function (_data, _callback)
+{
+	if (this.mSQHandle !== null)
+		SQ.call(this.mSQHandle, "queryItemComparisonTooltip", _data, _callback);
+}

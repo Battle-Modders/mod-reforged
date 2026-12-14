@@ -104,6 +104,35 @@
 		return ret;
 	}}.general_queryUIElementTooltipData;
 
+	// Advertise the 'Compare Item Tooltips' keybind (rf_item_comparison.js) on items it works for
+	q.tactical_helper_addHintsToTooltip = @(__original) { function tactical_helper_addHintsToTooltip( _activeEntity, _entity, _item, _itemOwner, _ignoreStashLocked = false )
+	{
+		local ret = __original(_activeEntity, _entity, _item, _itemOwner, _ignoreStashLocked);
+		if (ret == null || ::Reforged.Mod.ModSettings.getSetting("CharacterScreen_CompareEquippedItems").getValue() != "On Keypress")
+			return ret;
+
+		// Same item owners as Reforged.ItemComparison.ItemOwners
+		if (_itemOwner != "character-screen-inventory-list-module.stash" && _itemOwner != "character-screen-inventory-list-module.ground")
+			return ret;
+
+		// queryItemComparisonTooltip finds nothing to compare with for these
+		local slotType = _item.getSlotType();
+		if (slotType == ::Const.ItemSlot.None || slotType == ::Const.ItemSlot.Bag)
+			return ret;
+
+		local keys = ::Reforged.Mod.Keybinds.getKeybind("CompareItemTooltips").getKeyCombinationsCapitalized();
+		if (keys == "")
+			return ret;
+
+		ret.push({
+			id = 4,
+			type = "hint",
+			icon = "ui/icons/special.png",
+			text = "Press " + keys + " to toggle comparison with equipped item"
+		});
+		return ret;
+	}}.tactical_helper_addHintsToTooltip;
+
 // New Functions
 	// Adds entries to the tile tooltip during movement preview, calculated by ::Reforged.HitchanceOverlay:
 	// - attacks on movement and on arrival (zone of control): always, or like the hit chances below
