@@ -19,6 +19,7 @@
 	tooltipsPage.addBooleanSetting("CharacterScreen_ShowAttributeProjection", true, "Show Attribute Projection", "If enabled, the character background tooltip will display projected attribute values, estimating how much each attribute could grow if all level-ups are invested into that attribute.");
 	tooltipsPage.addBooleanSetting("CharacterScreen_ShowBaseAttributeRangesHiring", true, "Show Base Attribute Ranges (Hiring)", "If enabled, the maximum and minimum Base Attribute Ranges for every background is displayed during Hiring, when hovering over the background icon.");
 	tooltipsPage.addEnumSetting("CharacterScreen_ShowBaseAttributeRangesRegular", "Only New Recruits", ["Always", "Only New Recruits", "Never"], "Show Base Attribute Ranges (Regular)", "When this condition is met, the minimum and maximum Base Attribute Ranges for backgrounds are displayed, when looking at their tooltips. \'Only New Recruits\' stops displaying the info, once you have spent one level-up.");
+	tooltipsPage.addEnumSetting("CharacterScreen_CompareEquippedItems", "On Keypress", ["Never", "On Keypress", "Always"], "Compare With Equipped Item", "In the character screen, shows the tooltip of the item that the selected character has equipped in the same slot next to the tooltip of a stash or ground item.\n\nOn Keypress: when you press the \'Compare Item Tooltips\' key while the item tooltip is open.");
 
 	tooltipsPage.addDivider("Tooltips_Divider1");
 	tooltipsPage.addTitle("Tooltips_Title_TacticalTooltips", "Characters in Combat");
@@ -112,4 +113,6 @@
 	::Reforged.Mod.Keybinds.addJSKeybind("Tactical_HitchanceOverlayInteraction", "x", "Hit Chance Overlay Interaction", "Hold to invert the \'Overlay Label Interaction\' setting: hoverable labels become click-through and vice versa.");
 
 	::Reforged.Mod.Keybinds.addSQKeybind("ToggleReforgedDevMode", "ctrl+tab", ::MSU.Key.State.All, function() { ::Reforged.__toggleDevMode(); return true; }, "Toggle Reforged Dev Mode", null, "Used to toggle Dev mode for Reforged. This enables/disables the various Dev mode settings all at once.");
+
+	::Reforged.Mod.Keybinds.addJSKeybind("CompareItemTooltips", "alt", "Compare Item Tooltips", "While the tooltip of a stash or ground item is open in the character screen, shows the tooltip of the item equipped in the same slot next to it. Needs the setting \'Compare With Equipped Item\' to be \'On Keypress\' or \'Always\'.");
 }
