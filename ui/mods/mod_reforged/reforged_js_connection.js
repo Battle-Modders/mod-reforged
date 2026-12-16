@@ -18,5 +18,5 @@ registerScreen(Reforged.JSConnectionID, new ReforgedJSConnection());
 ReforgedJSConnection.prototype.queryItemComparisonTooltip = function (_data, _callback)
 {
 	if (this.mSQHandle !== null)
-		SQ.call(this.mSQHandle, "RF_queryItemComparisonTooltip", _data, _callback);
+		SQ.call(this.mSQHandle, "queryItemComparisonTooltip", _data, _callback);
 }
