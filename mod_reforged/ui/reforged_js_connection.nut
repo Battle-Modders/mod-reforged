@@ -3,7 +3,7 @@ this.reforged_js_connection <- ::inherit("scripts/mods/msu/js_connection", {
 		ID = "ReforgedJSConnection"
 	}
 
-	// For the item comparison (nested_tooltips_item_comparison.js).
+	// For the item comparison (rf_item_comparison.js).
 	// _data: entityId (the character selected in the character screen), itemId and itemOwner of the hovered item.
 	// Returns the tooltip of the item that the character has equipped in the hovered item's slot, or null.
 	function queryItemComparisonTooltip( _data )
