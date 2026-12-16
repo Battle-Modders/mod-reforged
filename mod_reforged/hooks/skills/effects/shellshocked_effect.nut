@@ -9,26 +9,12 @@
 
 		local original_removeSelf = this.removeSelf;
 		this.removeSelf = @() wasRemoved = true;
-
-		local error = null;
-		// try/catch so we can revert the switcheroo safely if onAdded throws
-		try
-		{
-			this.onAdded();
-		}
-		catch(err)
-		{
-			error = err;
-		}
-
+		this.onAdded();
 		this.removeSelf = original_removeSelf;
 
 		if (!wasRemoved)
 		{
 			this.spawnIcon(this.m.Overlay, this.getContainer().getActor().getTile());
 		}
-
-		if (error != null)
-			throw error;
 	}}.onRefresh;
 });
