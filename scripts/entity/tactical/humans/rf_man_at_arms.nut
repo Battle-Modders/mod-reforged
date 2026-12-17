@@ -48,6 +48,7 @@ this.rf_man_at_arms <- ::inherit("scripts/entity/tactical/human" {
 				[1, "scripts/items/weapons/greataxe"],
 				[1, "scripts/items/weapons/rf_kriegsmesser"],
 				[1, "scripts/items/weapons/longsword"],
+				[1, "scripts/items/weapons/poleaxe"],
 				[1, "scripts/items/weapons/rf_swordstaff"],
 				[1, "scripts/items/weapons/two_handed_flanged_mace"],
 				[1, "scripts/items/weapons/two_handed_flail"]
