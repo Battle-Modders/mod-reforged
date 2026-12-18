@@ -1,0 +1,13 @@
+/* Vanilla places .paused-label and .paused-spacebar-label inside .middle-module-container (width: 12.8rem),
+   which only fits short strings like "PAUSED". Longer Lookout messages wrap or overflow to the right.
+   A 60rem box shifted by (12.8 - 60.0) / 2 = -23.6rem centers any single-line message on the topbar midpoint
+   without blocking world-map clicks. */
+.world-screen .paused-label,
+.world-screen .paused-spacebar-label
+{
+	width: 60.0rem;
+	margin-left: -23.6rem;
+	text-align: center;
+	white-space: nowrap;
+	pointer-events: none;
+}
