@@ -37,11 +37,6 @@
 			{
 				R = 80,
 				P = 1.0,
-				S = "weapons/rf_estoc"
-			},
-			{
-				R = 80,
-				P = 1.0,
 				S = "weapons/rf_poleflail"
 			},
 			{
