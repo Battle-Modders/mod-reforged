@@ -1,3 +1,4 @@
+// TODO: Remove during next save incompatible build.
 this.rf_bandit_marauder <- ::inherit("scripts/entity/tactical/human", {
 	m = {},
 	function create()

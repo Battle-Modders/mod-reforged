@@ -7,7 +7,7 @@ local unitBlocks = [
 				{ BaseID = "Unit.RF.BanditThug" },
 				{ BaseID = "Unit.RF.RF_BanditPillager" },
 				{ BaseID = "Unit.RF.BanditRaider" },
-				{ BaseID = "Unit.RF.RF_BanditMarauder" }
+				{ BaseID = "Unit.RF.BanditMarauder" }
 			]
 		}
 	},

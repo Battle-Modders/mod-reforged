@@ -2,7 +2,7 @@ this.rf_bandit_marauder_tough <- ::inherit("scripts/entity/tactical/human", {
 	m = {},
 	function create()
 	{
-		this.m.Type = ::Const.EntityType.RF_BanditMarauder;
+		this.m.Type = ::Const.EntityType.BanditMarauder;
 		this.m.BloodType = ::Const.BloodType.Red;
 		this.m.XP = ::Const.Tactical.Actor.RF_BanditMarauderTough.XP;
 		this.human.create();

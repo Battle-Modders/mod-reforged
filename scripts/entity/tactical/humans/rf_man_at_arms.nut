@@ -1,3 +1,4 @@
+// TODO: Remove during next save incompatible build.
 this.rf_man_at_arms <- ::inherit("scripts/entity/tactical/human" {
 	m = {
 		SurcoatChance = 100		// Chance for this character to spawn with a cosmetic tabard of its faction

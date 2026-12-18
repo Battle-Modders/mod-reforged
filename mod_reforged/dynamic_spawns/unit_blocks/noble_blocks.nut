@@ -30,7 +30,7 @@ local unitBlocks = [
 		ID = "UnitBlock.RF.NobleElite",
 		DynamicDefs = {
 			Units = ::MSU.Class.WeightedContainer([
-				[1.0, "Unit.RF.RF_ManAtArms"],
+				[1.0, "Unit.RF.ManAtArms"],
 				[0.5, "Unit.RF.Greatsword"],
 				[0.5, "Unit.RF.RF_Fencer"]
 			])
