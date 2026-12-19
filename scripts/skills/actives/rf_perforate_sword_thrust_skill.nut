@@ -9,6 +9,7 @@ this.rf_perforate_sword_thrust_skill <- ::inherit("scripts/skills/actives/rf_swo
 		this.m.Name = "Perforate Thrust";
 		// hidden and only used as part of perforate
 		this.m.IsHidden = true;
+		this.m.IsIgnoredAsAOO = true;
         this.m.KilledString = "Turned into a pincushion";
 		this.m.SoundOnUse = [];
 		this.m.SoundOnHit = [
@@ -23,6 +24,6 @@ this.rf_perforate_sword_thrust_skill <- ::inherit("scripts/skills/actives/rf_swo
 	{
 		// Consider it as a new skill use because we want this attack to trigger effects/perks
 		::Const.SkillCounter++;
-		this.rf_sword_thrust_skill.onUse(_user, _targetTile);
+		return this.rf_sword_thrust_skill.onUse(_user, _targetTile);
 	}
 });
