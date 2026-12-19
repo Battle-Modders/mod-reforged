@@ -42,7 +42,6 @@
 				weapons.addArray([
 					[1, "scripts/items/weapons/exesword"],
 					[1, "scripts/items/weapons/longaxe"],
-					[1, "scripts/items/weapons/poleaxe"],
 					[1, "scripts/items/weapons/polehammer"],
 					[1, "scripts/items/weapons/rf_two_handed_falchion"]
 				]);
