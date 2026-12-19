@@ -169,12 +169,12 @@
 	{
 		local ret = this.skill.getHitFactors(_targetTile);
 		local targetEntity = _targetTile.IsOccupiedByActor ? _targetTile.getEntity() : null;
-		local count = this.getAttackCount();
+		local count = this.getAttackCount(targetEntity);
 		if (count > 1)
 		{
 			ret.push({
-				icon = ::Reforged.Mod.Tooltips.parseString(::Reforged.NestedTooltips.getNestedSkillIcon(this, "entityID:" + this.getContainer().getActor().getID())),
-				text = ::Reforged.Mod.Tooltips.parseString(count + "x " + ::Reforged.NestedTooltips.getNestedSkillName(this, "entityID:" + this.getContainer().getActor().getID()))
+				icon = ::Reforged.Mod.Tooltips.parseString(::Reforged.NestedTooltips.getNestedSkillImage(this, "entityId:" + this.getContainer().getActor().getID())),
+				text = ::Reforged.Mod.Tooltips.parseString(count + "x " + ::Reforged.NestedTooltips.getNestedSkillName(this, "entityId:" + this.getContainer().getActor().getID()))
 			});
 		}
 		return ret;
