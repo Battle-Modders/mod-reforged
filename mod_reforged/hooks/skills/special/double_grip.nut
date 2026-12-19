@@ -306,7 +306,7 @@
 			ret.push({
 				id = 10, type = "text", icon = "ui/icons/warning.png",
 				text = "Will expire when [engaged in melee|Concept.ZoneOfControl] with multiple opponents"
-			})
+			});
 		}
 		return ret;
 	}}.getTooltip;
