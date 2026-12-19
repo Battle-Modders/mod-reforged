@@ -4,7 +4,7 @@
 Reforged.ItemComparison = {
 	CharacterScreenIDs : ["WorldCharacterScreen", "TacticalCharacterScreen"],
 	// Bag and paperdoll items have the owner "entity" and are never compared
-	ItemOwners : ["character-screen-inventory-list-module.stash", "character-screen-inventory-list-module.ground"],
+	ItemOwners : [CharacterScreenIdentifier.ItemOwner.Stash, CharacterScreenIdentifier.ItemOwner.Ground],
 
 	getMode : function()
 	{
