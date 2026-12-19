@@ -13,8 +13,8 @@
 		local ret = __original();
 		ret.push({
 			id = 10, type = "text", icon = "ui/icons/special.png",
-			text = "Retain the double grip bonus if [engaged in melee|Concept.ZoneOfControl] with a single opponent"
-		})
+			text = ::Reforged.Mod.Tooltips.parseString("Retain the double grip bonus if [engaged in melee|Concept.ZoneOfControl] with a single opponent")
+		});
 		return ret;
 	}}.getTooltip;
 });
