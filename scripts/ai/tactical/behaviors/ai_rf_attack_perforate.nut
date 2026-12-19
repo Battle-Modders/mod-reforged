@@ -19,7 +19,7 @@ this.ai_rf_attack_perforate <- ::inherit("scripts/ai/tactical/behaviors/ai_attac
 			return ret;
 
 		local p = _entity.getCurrentProperties();
-		local attacks = _skill.getAttackCount(_target);
+		local attacks = ::Math.max(0, _skill.getAttackCount(_target) - 1);
 
 		local damage = followup.getExpectedDamage(_target).TotalDamage * followup.getHitchance(_target) / 100.0;
 		local remaining = _target.getHitpoints() + _target.getArmor(::Const.BodyPart.Body) + _target.getArmor(::Const.BodyPart.Head);
