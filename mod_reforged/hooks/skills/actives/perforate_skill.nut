@@ -59,7 +59,7 @@
         // Use sword mastery instead of dagger
 		if (_properties.IsSpecializedInSwords)
 		{
-			this.m.FatigueCostMult = ::Const.Combat.WeaponSpecFatigueMult;
+			this.m.FatigueCostMult *= ::Const.Combat.WeaponSpecFatigueMult;
 		}
 	}}.onAfterUpdate;
 
