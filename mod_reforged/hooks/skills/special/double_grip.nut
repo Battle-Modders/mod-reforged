@@ -41,7 +41,8 @@
 		local offhand = actor.getOffhandItem();
 		if (offhand != null && offhand.getID().find("buckler") != null)
 		{
-			return !actor.isPlacedOnMap() || actor.getTile().getZoneOfControlCountOtherThan(actor.getAlliedFactions()) <= 1;
+			if (!actor.isPlacedOnMap() || actor.getTile().getZoneOfControlCountOtherThan(actor.getAlliedFactions()) <= 1)
+				return true;
 		}
 
 		return __original();
