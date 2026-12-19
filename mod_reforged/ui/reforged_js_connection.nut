@@ -9,11 +9,15 @@ this.reforged_js_connection <- ::inherit("scripts/mods/msu/js_connection", {
 	function queryItemComparisonTooltip( _data )
 	{
 		local item = ::TooltipEvents.getItemByItemOwner(_data.entityId, _data.itemId, _data.itemOwner);
-		if (item.getSlotType() == ::Const.ItemSlot.Bag)
+		if (item == null || item.getSlotType() == ::Const.ItemSlot.Bag)
+			return null;
+
+		local entity = ::Tactical.getEntityByID(_data.entityId);
+		if (entity == null)
 			return null;
 
 		// null for ItemSlot.None (e.g. food), for empty slots and for blocked slots (e.g. the offhand of a two-hander)
-		local equippedItem = ::Tactical.getEntityByID(_data.entityId).getItems().getItemAtSlot(item.getSlotType());
+		local equippedItem = entity.getItems().getItemAtSlot(item.getSlotType());
 		if (equippedItem == null)
 			return null;
 
