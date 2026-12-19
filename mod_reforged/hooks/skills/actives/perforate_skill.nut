@@ -190,6 +190,6 @@
 			_initiative = this.getContainer().getActor().getInitiative();
 		}
 
-		return 2 + ::Math.floor(::Math.max(0, _initiative - targetEntity.getInitiative()) / 75);
+		return 2 + ::Math.floor(::Math.max(0, _initiative - _targetEntity.getInitiative()) / 75);
 	}}.getAttackCount;
 });
