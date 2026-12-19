@@ -45,7 +45,9 @@
 	q.onAdded = @(__original) { function onAdded()
 	{
 		__original();
-		this.getContainer().add(::new("scripts/skills/actives/rf_perforate_sword_thrust_skill"));
+		local followup = ::new("scripts/skills/actives/rf_perforate_sword_thrust_skill");
+		followup.setItem(this.getItem());
+		this.getContainer().add(followup);
 	}}.onAdded;
 
 	q.onRemoved = @(__original) { function onRemoved()
