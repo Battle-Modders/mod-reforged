@@ -24,7 +24,7 @@
 			{
 				local weapon = actor.getMainhandItem();
 				if (weapon != null && weapon.isDoubleGrippable())
-				{	
+				{
 					local offhand = actor.getOffhandItem();
 					if (offhand != null)
 					{
@@ -35,6 +35,14 @@
 					}
 				}
 			}
+		}
+
+		local actor = this.getContainer().getActor();
+		local offhand = actor.getOffhandItem();
+		if (offhand != null && offhand.getID().find("buckler") != null)
+		{
+			if (!actor.isPlacedOnMap() || actor.getTile().getZoneOfControlCountOtherThan(actor.getAlliedFactions()) <= 1)
+				return true;
 		}
 
 		return __original();
@@ -293,6 +301,14 @@
 	{
 		local ret = this.skill.getTooltip();
 		ret.extend(this.getBonusTooltip());
+		local offhand = this.getContainer().getActor().getOffhandItem();
+		if (offhand != null && offhand.getID().find("buckler") != null)
+		{
+			ret.push({
+				id = 10, type = "text", icon = "ui/icons/warning.png",
+				text = ::Reforged.Mod.Tooltips.parseString("Will expire when [engaged in melee|Concept.ZoneOfControl] with multiple opponents")
+			});
+		}
 		return ret;
 	}}.getTooltip;
 
