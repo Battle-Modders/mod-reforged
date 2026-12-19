@@ -67,7 +67,7 @@ Reforged.ItemComparison = {
 
 	onKeyDown : function(_event)
 	{
-		if (this.getMode() === "Never")
+		if (this.getMode() !== "On Keypress")
 			return;
 		if (!MSU.Keybinds.isKeybindPressed(Reforged.ID, "CompareItemTooltips", _event))
 			return;
