@@ -67,6 +67,8 @@
 
 	q.onBeforeAnySkillExecuted = @(__original) { function onBeforeAnySkillExecuted( _skill, _targetTile, _targetEntity, _forFree )
 	{
+		__original(_skill, _targetTile, _targetEntity, _forFree);
+
 		if (_skill == this)
 		{
 			// Save the Initiative before skill use because onUse is triggered after building Fatigue from skill use
