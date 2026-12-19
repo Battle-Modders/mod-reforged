@@ -114,5 +114,5 @@
 
 	::Reforged.Mod.Keybinds.addSQKeybind("ToggleReforgedDevMode", "ctrl+tab", ::MSU.Key.State.All, function() { ::Reforged.__toggleDevMode(); return true; }, "Toggle Reforged Dev Mode", null, "Used to toggle Dev mode for Reforged. This enables/disables the various Dev mode settings all at once.");
 
-	::Reforged.Mod.Keybinds.addJSKeybind("CompareItemTooltips", "alt", "Compare Item Tooltips", "While the tooltip of a stash or ground item is open in the character screen, shows the tooltip of the item equipped in the same slot next to it. Needs the setting \'Compare With Equipped Item\' to be \'On Keypress\' or \'Always\'.");
+	::Reforged.Mod.Keybinds.addJSKeybind("CompareItemTooltips", "alt", "Compare Item Tooltips", "While the tooltip of a stash or ground item is open in the character screen, shows the tooltip of the item equipped in the same slot next to it. Needs the setting \'Compare With Equipped Item\' to be \'On Keypress\'.");
 }
