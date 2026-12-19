@@ -206,6 +206,20 @@ foreach (requirement in requiredMods)
 	{
 		func();
 	}
+
+	// TODO: Remove during next save incompatible build.
+	local original_scriptFilenameByHash = ::IO.scriptFilenameByHash;
+	::IO.scriptFilenameByHash = function( _hash )
+	{
+		switch (_hash)
+		{
+			// Map named_rf_poleaxe to vanilla named poleaxe
+			case -1961333439: return "scripts/items/weapons/named/named_poleaxe";
+			// Map rf_poleaxe to vanilla poleaxe
+			case 1863999665: return "scripts/items/weapons/poleaxe";
+		}
+		return original_scriptFilenameByHash(_hash);
+	};
 }, ::Hooks.QueueBucket.Late);
 
 ::Reforged.HooksMod.queue(queueLoadOrder, function() {

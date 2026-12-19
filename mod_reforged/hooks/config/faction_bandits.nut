@@ -79,6 +79,32 @@
 		FatigueRecoveryRate = 15 // vanilla 20
 	}
 );
+::Reforged.Entities.editEntity("BanditMarauder",
+	{
+		Cost = 30, // vanilla 22
+		Strength = 30 // vanilla 28
+	},
+	{
+		XP = 350, // vanilla 300
+		ActionPoints = 9,
+		Hitpoints = 85, // vanilla 115
+		Bravery = 70,
+		Stamina = 130,
+		MeleeSkill = 80, // vanilla 75
+		RangedSkill = 65,
+		MeleeDefense = 15,
+		RangedDefense = 0, // vanilla 10
+		Initiative = 115,
+		FatigueEffectMult = 1.0,
+		MoraleEffectMult = 1.0,
+		Armor = [
+			0,
+			0
+		],
+		FatigueRecoveryRate = 15 // vanilla 20
+	}
+);
+// TODO: Remove during next save incompatible build.
 ::Reforged.Entities.addEntity(
 	"RF_BanditMarauder",
 	"Brigand Marauder",
@@ -190,7 +216,7 @@
 );
 ::Reforged.Entities.addTroopAndActor(
 	"RF_BanditMarauderTough",
-	::MSU.Table.merge(clone ::Const.World.Spawn.Troops.RF_BanditMarauder, {
+	::MSU.Table.merge(clone ::Const.World.Spawn.Troops.BanditMarauder, {
 		Script = "scripts/entity/tactical/enemies/rf_bandit_marauder_tough"
 	}),
 	{
@@ -275,7 +301,7 @@
 	"Brigand Highwaymen",
 	"rf_bandit_highwayman_orientation",
 	::Const.FactionType.Bandits,
-	::MSU.Table.merge(clone ::Const.World.Spawn.Troops.RF_BanditMarauder, { Script = "scripts/entity/tactical/enemies/rf_bandit_highwayman" }),
+	::MSU.Table.merge(clone ::Const.World.Spawn.Troops.BanditMarauder, { Script = "scripts/entity/tactical/enemies/rf_bandit_highwayman" }),
 	{
 		XP = 350,
 		ActionPoints = 9,

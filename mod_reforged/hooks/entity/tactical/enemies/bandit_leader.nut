@@ -68,7 +68,9 @@
 					[1, "scripts/items/weapons/rf_greatsword"],
 					[1, "scripts/items/weapons/longsword"],
 					[1, "scripts/items/weapons/rf_kriegsmesser"],
-					[1, "scripts/items/weapons/rf_swordstaff"]
+					[1, "scripts/items/weapons/rf_swordstaff"],
+					[1, "scripts/items/weapons/poleaxe"],
+					[1, "scripts/items/weapons/exesword"]
 				]).roll();
 
 				this.m.Items.equip(::new(weapon));
@@ -171,6 +173,7 @@
 		{
 			local weapon = ::Reforged.ItemTable.NamedNorthernWeaponMelee.roll({
 				Exclude = [
+					"scripts/items/weapons/named/named_poleaxe",
 					"scripts/items/weapons/named/named_spetum",
 					"scripts/items/weapons/named/named_two_handed_flail",
 					"scripts/items/weapons/named/named_two_handed_hammer",

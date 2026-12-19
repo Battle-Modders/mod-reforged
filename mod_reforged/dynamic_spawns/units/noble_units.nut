@@ -33,6 +33,12 @@ local units = [
 		StartingResourceMin = 185	// In Vanilla they appear in a group of 235 cost in noble caravans
 	},
 	{
+		ID = "Unit.RF.ManAtArms",
+		Troop = "ManAtArms",
+		Figure = "figure_noble_02",
+		StartingResourceMin = 300
+	},
+	{
 		ID = "Unit.RF.Greatsword",
 		Troop = "Greatsword",
 		Figure = "figure_noble_02",
@@ -73,12 +79,6 @@ local units = [
 		ID = "Unit.RF.RF_ArbalesterHeavy",
 		Troop = "RF_ArbalesterHeavy",
 		Figure = "figure_noble_01",
-		StartingResourceMin = 300
-	},
-	{
-		ID = "Unit.RF.RF_ManAtArms",
-		Troop = "RF_ManAtArms",
-		Figure = "figure_noble_02",
 		StartingResourceMin = 300
 	},
 	{

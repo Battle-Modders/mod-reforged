@@ -104,7 +104,9 @@ this.rf_bandit_baron <- ::inherit("scripts/entity/tactical/human", {
 					[1, "scripts/items/weapons/rf_swordstaff"],
 					[1, "scripts/items/weapons/two_handed_flail"],
 					[1, "scripts/items/weapons/two_handed_hammer"],
-					[1, "scripts/items/weapons/two_handed_flanged_mace"]
+					[1, "scripts/items/weapons/two_handed_flanged_mace"],
+					[1, "scripts/items/weapons/poleaxe"],
+					[1, "scripts/items/weapons/exesword"]
 				]).roll();
 
 				this.m.Items.equip(::new(weapon));

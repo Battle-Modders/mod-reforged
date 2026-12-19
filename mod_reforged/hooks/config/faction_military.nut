@@ -177,6 +177,36 @@
 	},
 	::Const.EntityType.Arbalester + 1
 );
+::Reforged.Entities.editEntity("ManAtArms",
+	{
+		Variant = 1, // vanilla 0
+		Strength = 35, // vanilla 30
+		Cost = 30, // vanilla 25
+		Row = 1, // vanilla 0
+		NameList = ::Const.Strings.CharacterNames,
+		TitleList = ::Const.Strings.RF_ManAtArmsTitles
+	},
+	{
+		XP = 400, // vanilla 250
+		ActionPoints = 9,
+		Hitpoints = 90, // vanilla 70
+		Bravery = 70,
+		Stamina = 120,
+		MeleeSkill = 85, // vanilla 70
+		RangedSkill = 50,
+		MeleeDefense = 20, // vanilla 10
+		RangedDefense = 0, // vanilla 5
+		Initiative = 110,
+		FatigueEffectMult = 1.0,
+		MoraleEffectMult = 1.0,
+		Armor = [
+			0,
+			0
+		],
+		FatigueRecoveryRate = 15
+	}
+);
+// TODO: Remove during next save incompatible build.
 ::Reforged.Entities.addEntity(
 	"RF_ManAtArms",
 	"Man at Arms",
