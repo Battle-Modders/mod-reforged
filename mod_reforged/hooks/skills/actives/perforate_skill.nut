@@ -112,14 +112,13 @@
 		}
 		else
 		{
-			if (target.isAlive())
+			if (_user.isAlive() && target.isAlive())
 			{
 				::Sound.play(::MSU.Array.rand(this.m.SoundOnUse), ::Const.Sound.Volume.Skill, _user.getPos());
-				followup.m.IsHidden = false;
-				followup.useForFree(target.getTile());
-				followup.m.IsHidden = true;
-				for (local i = 0; i < count; i++)
+				for (local i = 0; i <= count; i++)
 				{
+					if (!_user.isAlive() || !target.isAlive())
+						break;
 					followup.m.IsHidden = false;
 					followup.useForFree(target.getTile());
 					followup.m.IsHidden = true;
@@ -140,7 +139,7 @@
 		local target = _tag.Target;
 		local isLast = _tag.IsLast;
 
-		if (target.isAlive() && skill.getContainer() != null)
+		if (user.isAlive() && target.isAlive() && skill.getContainer() != null)
 		{
 			followup.m.IsHidden = false;
 			followup.useForFree(target.getTile());
