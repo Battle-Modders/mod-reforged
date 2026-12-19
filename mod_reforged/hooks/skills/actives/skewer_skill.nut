@@ -51,7 +51,7 @@
 			local s = ::Math.minf(2.0, 2.0 * (::Math.max(0, a.getInitiative() + (_targetEntity != null ? this.getFatigueCost() * a.getCurrentProperties().FatigueToInitiativeRate : 0)) / 175.0));
 			_properties.DamageTotalMult *= s;
 
-			if (!this.getContainer().getActor().isPlayerControlled())
+			if (this.getContainer().getActor().isPlayerControlled())
 			{
 				_properties.MeleeSkill += this.m.MeleeSkillAdd;
 				this.m.HitChanceBonus += this.m.MeleeSkillAdd;

@@ -157,7 +157,7 @@
 	{
 		if (_skill == this)
 		{
-			if (!this.getContainer().getActor().isPlayerControlled())
+			if (this.getContainer().getActor().isPlayerControlled())
 			{
 				_properties.MeleeSkill += this.m.MeleeSkillAdd;
 				this.m.HitChanceBonus += this.m.MeleeSkillAdd;
