@@ -41,7 +41,7 @@
 		local offhand = actor.getOffhandItem();
 		if (offhand.getID().find("buckler") != null)
 		{
-			return !actor.isPlacedOnMap() || ::Tactical.Entities.getAdjacentActors(actor.getTile()).filter(@(_, _a) !_a.isAlliedWith(actor) && _a.hasZoneOfControl()).len() <= 1;
+			return !actor.isPlacedOnMap() || actor.getTile().getZoneOfControlCountOtherThan(actor.getAlliedFactions()) <= 1;
 		}
 
 		return __original();
