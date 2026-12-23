@@ -49,7 +49,7 @@
 	q.grow = @(__original) { function grow( _instant = false )
 	{
 		if (this.m.Size == 2)
-			this.m.Skills.addByStack("scripts/skills/perks/perk_stalwart");
+			this.m.Skills.addByStack(::new("scripts/skills/perks/perk_stalwart"));
 
 		__original(_instant);
 	}}.grow;
