@@ -54,6 +54,7 @@ this.rf_bandit_thug_tough <- ::inherit("scripts/entity/tactical/human", {
 		this.getSprite("shield_icon").Saturation = 0.8;
 		this.getSprite("shield_icon").setBrightness(0.9);
 
+		this.m.Skills.add(::new("scripts/skills/perks/perk_rf_bully"));
 		this.m.Skills.add(::new("scripts/skills/perks/perk_rf_survival_instinct"));
 	}
 
