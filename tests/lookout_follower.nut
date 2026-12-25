@@ -106,6 +106,9 @@ local function cleanupWorldTest()
 	spawnedParties.clear();
 
 	::World.State.m.AutoAttack = null;
+	// Otherwise the company may walk into a spawned party, which opens the combat dialog and auto-pauses the game
+	::World.State.getPlayer().setPath(null);
+	::World.State.getPlayer().setDestination(null);
 	::World.State.m.IsGameAutoPaused = false;
 
 	restoreLookout();
@@ -182,6 +185,8 @@ local function spawnHostilePartyAt( _tile )
 	party.setVisibility(party.getVisibilityMult() * ::Const.World.TerrainTypeVisibilityMult[_tile.Type]);
 	// Vanilla ai_world_flee initializes DecidedToFleeTime = 0, which beats Attack during the first FleeMinTime seconds of day 1
 	party.getController().getBehavior(::Const.World.AI.Behavior.ID.Flee).m.DecidedToFleeTime = -999.0;
+	// A new party starts with an outdated LastUpdateTime, so its first onUpdate() would move it a long way at once
+	party.m.LastUpdateTime = ::Time.getVirtualTimeF();
 	spawnedParties.push(party);
 	return party;
 }
@@ -589,8 +594,10 @@ local function readTopbarPauseUIExpr()
 	setLookout(true);
 
 	local player = ::World.State.getPlayer();
-	local nearTile = findTileInRange(player.getTile(), 110.0, 200.0, true);
+	local nearTile = findTileInRange(player.getTile(), 180.0, 260.0, true);
 	local party = spawnHostilePartyAt(nearTile);
+	// Slow movement speed so the party does not close to combat distance, which would pause the game
+	party.setMovementSpeed(10.0);
 
 	local order = ::new("scripts/ai/world/orders/intercept_order");
 	order.setTarget(player);
