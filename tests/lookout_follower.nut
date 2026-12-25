@@ -554,6 +554,35 @@ local function readTopbarPauseUIExpr()
 	cleanupWorldTest();
 }, { Phase = ::BBTest.Phase.World });
 
+::BBTest.add("lookout_alert_held_during_auto_pause", function() {
+	cleanupWorldTest();
+	::World.State.getWorldScreen().show();
+	::World.State.setFastTime();
+
+	// A screen opens after the alert was queued but before world_state.onUpdate handled it
+	::World.State.RF_queueLookoutAlert("Slow Motion");
+	::World.State.setAutoPause(true);
+	yield ::BBTest.waitFrames(3);
+	::BBTest.assertEq("Slow Motion", ::World.State.m.RF_PendingLookoutAlert, "alert stays pending during the auto-pause");
+	::BBTest.assert(!::World.State.RF_isLookoutSlowMotionActive(), "alert must not fire during the auto-pause");
+
+	::World.State.setAutoPause(false);
+	yield ::BBTest.waitFrames(3);
+	::BBTest.assertEq(null, ::World.State.m.RF_PendingLookoutAlert, "alert consumed after the auto-pause");
+	::BBTest.assert(::World.State.RF_isLookoutSlowMotionActive(), "alert fires after the auto-pause");
+
+	// An alert is dropped when the player has already paused manually
+	::World.State.setPause(true);
+	::World.State.RF_queueLookoutAlert("Slow Motion");
+	yield ::BBTest.waitFrames(3);
+	::BBTest.assertEq(null, ::World.State.m.RF_PendingLookoutAlert, "alert dropped while manually paused");
+	::World.State.setPause(false);
+	yield ::BBTest.waitFrames(3);
+	::BBTest.assert(!::World.State.RF_isLookoutSlowMotionActive(), "dropped alert must not fire after unpausing");
+
+	cleanupWorldTest();
+}, { Phase = ::BBTest.Phase.World });
+
 ::BBTest.add("lookout_alert_mode_disabled", function() {
 	cleanupWorldTest();
 	setAlertMode("Disabled");

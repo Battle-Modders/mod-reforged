@@ -12,7 +12,7 @@
 
 	q.RF_executeLookoutAlert <- { function RF_executeLookoutAlert( _mode )
 	{
-		if (this.isPaused() || this.m.IsGameAutoPaused || this.getMenuStack().hasBacksteps())
+		if (this.isPaused())
 			return;
 
 		if (_mode == "Pause")
@@ -71,7 +71,8 @@
 
 	q.onUpdate = @(__original) { function onUpdate()
 	{
-		if (this.m.RF_PendingLookoutAlert != null)
+		// Hold the alert while a screen is open, because the party won't queue another one for this approach.
+		if (this.m.RF_PendingLookoutAlert != null && !this.m.IsGameAutoPaused && !this.getMenuStack().hasBacksteps())
 		{
 			local mode = this.m.RF_PendingLookoutAlert;
 			this.m.RF_PendingLookoutAlert = null;

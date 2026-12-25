@@ -49,7 +49,8 @@
 		this.m.RF_IsLookoutAlerted = true;
 		this.m.RF_LookoutPauseCooldownUntil = ::Time.getVirtualTimeF() + 10.0;
 
-		if (!::World.State.isPaused())
+		// Only check for manual pause: if a screen was opened since the check above, world_state holds the alert until it closes.
+		if (!::World.State.m.IsGamePaused)
 		{
 			// Defer to world_state.onUpdate (main thread): party.onUpdate runs in onProcessInThread
 			// (background thread), where Coherent UI calls (topbar buttons and pause message) are dropped.
