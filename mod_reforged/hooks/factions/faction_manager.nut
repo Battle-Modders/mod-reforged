@@ -9,6 +9,46 @@
 		this.m.Factions.push(f);
 	}}.RF_createDraugr;
 
+	q.RF_createBeckoned <- { function RF_createBeckoned()
+	{
+		local f = ::new("scripts/factions/rf_beckoned_faction");
+		f.setID(this.m.Factions.len());
+		f.setName("Beckoned");
+		f.setDiscovered(true);
+		this.m.Factions.push(f);
+	}}.RF_createBeckoned;
+
+	q.RF_createBeckonedAlliances <- { function RF_createBeckonedAlliances()
+	{
+		for (local i = 0; i < this.m.Factions.len(); i++)
+		{
+			if (this.m.Factions[i] == null)
+				continue;
+
+			if (this.m.Factions[i].getType() == ::Const.FactionType.RF_Beckoned)
+			{
+				for (local j = 0; j < this.m.Factions.len(); j++)
+				{
+					if (this.m.Factions[j] != null)
+					{
+						this.m.Factions[i].addAlly(j);
+					}
+				}
+				this.m.Factions[i].updatePlayerRelation();
+			}
+			else
+			{
+				for (local j = 0; j < this.m.Factions.len(); j++)
+				{
+					if (this.m.Factions[j] != null && this.m.Factions[j].getType() == ::Const.FactionType.RF_Beckoned)
+					{
+						this.m.Factions[i].addAlly(j);
+					}
+				}
+			}
+		}
+	}}.RF_createBeckonedAlliances;
+
 	q.createNobleHouses = @(__original) { function createNobleHouses()
 	{
 		// Switcheroo to allow the castle helmet faction to also appear
@@ -31,8 +71,25 @@
 	q.createAlliances = @(__original) { function createAlliances()
 	{
 		this.RF_createDraugr();
+		this.RF_createBeckoned();
+
 		__original();
+
+		this.RF_createBeckonedAlliances();
 	}}.createAlliances;
+
+	// Saves from before the Beckoned faction existed don't contain it. It must be added on load, because
+	// tactical_entity_manager sizes its arrays by the number of factions at the start of a battle.
+	q.onDeserialize = @(__original) { function onDeserialize( _in )
+	{
+		__original(_in);
+
+		if (this.getFactionOfType(::Const.FactionType.RF_Beckoned) == null)
+		{
+			this.RF_createBeckoned();
+			this.RF_createBeckonedAlliances();
+		}
+	}}.onDeserialize;
 
 	q.runSimulation = @(__original) { function runSimulation()
 	{

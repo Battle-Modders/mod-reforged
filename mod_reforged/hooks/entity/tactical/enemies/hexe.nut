@@ -1,4 +1,22 @@
 ::Reforged.HooksMod.hook("scripts/entity/tactical/enemies/hexe", function(q) {
+	// She keeps her charming look for as long as she controls someone through either charm or beckon
+	q.setCharming = @(__original) { function setCharming( _f )
+	{
+		if (!_f)
+		{
+			foreach (skillID in ["actives.charm", "actives.rf_beckon_skill"])
+			{
+				local skill = this.getSkills().getSkillByID(skillID);
+				if (skill != null && skill.m.Slaves.len() != 0)
+				{
+					return;
+				}
+			}
+		}
+
+		__original(_f);
+	}}.setCharming;
+
 	q.onInit = @() { function onInit()
 	{
 		this.actor.onInit();
@@ -43,6 +61,7 @@
 		this.m.Skills.add(::new("scripts/skills/actives/fake_drink_night_vision_skill"));
 
 		// Reforged
+		this.m.Skills.add(::new("scripts/skills/actives/rf_beckon_skill"));
 		b.RangedDefense += 10;
 		this.m.BaseProperties.IsAffectedByReach = false;
 		this.getSkills().update()
