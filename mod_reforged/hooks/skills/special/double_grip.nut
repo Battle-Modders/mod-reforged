@@ -13,7 +13,8 @@
 		this.m.Order = ::Const.SkillOrder.First;
 	}}.create;
 
-	// Allow double-gripping with southern swords with the perk_rf_en_garde perk
+	// Allow double-gripping with southern swords with the perk_rf_en_garde perk, except with bucklers.
+	// Allow double-gripping with bucklers while engaged with at most one opponent. This limit also applies with En Garde.
 	q.canDoubleGrip = @(__original) { function canDoubleGrip()
 	{
 		local engarde = this.getContainer().getSkillByID("perk.rf_en_garde");
@@ -26,7 +27,7 @@
 				if (weapon != null && weapon.isDoubleGrippable())
 				{
 					local offhand = actor.getOffhandItem();
-					if (offhand != null)
+					if (offhand != null && offhand.getID().find("buckler") == null)
 					{
 						if (engarde.isWeaponValid(weapon) && engarde.isOffhandItemValid(offhand))
 						{
