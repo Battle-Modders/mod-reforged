@@ -63,6 +63,7 @@ this.rf_beckon_skill <- ::inherit("scripts/skills/skill", {
 		this.m.MinRange = 2;
 		this.m.MaxRange = 8;
 		this.m.MaxLevelDifference = 4;
+		this.m.AIBehaviorID = ::Const.AI.Behavior.ID.RF_Beckon;
 	}
 
 	function getTooltip()
@@ -91,6 +92,11 @@ this.rf_beckon_skill <- ::inherit("scripts/skills/skill", {
 		});
 
 		return ret;
+	}
+
+	function onVerifyTarget( _originTile, _targetTile )
+	{
+		return this.skill.onVerifyTarget(_originTile, _targetTile) && _targetTile.IsOccupiedByActor && this.isViableTarget(this.getContainer().getActor(), _targetTile.getEntity());
 	}
 
 	function isViableTarget( _user, _target )
