@@ -30,6 +30,22 @@ this.perk_rf_fencer <- ::inherit("scripts/skills/skill", {
 		}
 	}
 
+	function onRemoved()
+	{
+		local weapon = this.getContainer().getActor().getMainhandItem();
+		if (::MSU.isKindOf(weapon, "weapon") && weapon.isItemType(::Const.Items.ItemType.RF_Fencing))
+		{
+			foreach (s in weapon.m.SkillPtrs)
+			{
+				if (s.getID() == "actives.perforate")
+				{
+					weapon.removeSkill(s);
+					break;
+				}
+			}
+		}
+	}
+
 	function isEnabled()
 	{
 		if (this.getContainer().getActor().isDisarmed())
