@@ -131,4 +131,10 @@
 
 		return "today";
 	}
+
+	// Mirrors vanilla's EngageEnemyNumbers bucket calculation (capped at 14) so scouted troop counts match vanilla wording
+	function getEngageEnemyNumber( _count )
+	{
+		return ::Const.Strings.EngageEnemyNumbers[::Math.max(0, ::Math.floor(::Math.minf(1.0, _count / 14.0) * (::Const.Strings.EngageEnemyNumbers.len() - 1)))];
+	}
 }
