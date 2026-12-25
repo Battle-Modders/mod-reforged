@@ -1,4 +1,4 @@
-this.rf_beckoned_effect <- ::inhert("scripts/skills/skill", {
+this.rf_beckoned_effect <- ::inherit("scripts/skills/skill", {
 	m = {
 		TurnsLeft = 1,
 		OriginalFaction = 0,
@@ -36,31 +36,6 @@ this.rf_beckoned_effect <- ::inhert("scripts/skills/skill", {
 		this.m.Type = ::Const.SkillType.StatusEffect;
 		this.m.IsActive = false;
 		this.m.IsRemovedAfterBattle = true;
-	}
-
-	function isViableTarget( _user, _target )
-	{
-		if (_target.isAlliedWith(_user))
-		{
-			return false;
-		}
-
-		if (_target.getMoraleState() == this.Const.MoraleState.Ignore || _target.getMoraleState() == this.Const.MoraleState.Fleeing)
-		{
-			return false;
-		}
-
-		if (_target.getCurrentProperties().MoraleCheckBraveryMult[this.Const.MoraleCheckType.MentalAttack] >= 1000.0)
-		{
-			return false;
-		}
-
-		if (target.getSkills().hasSkill("effects.rf_beckoned") || _target.getSkills().hasSkill("effects.charmed"))
-		{
-			return false;
-		}
-
-		return true;
 	}
 
 	function getDescription()
@@ -119,7 +94,7 @@ this.rf_beckoned_effect <- ::inhert("scripts/skills/skill", {
 		this.createOnFly()
 		local beckoned_faction = ::World.FactionManager.getFactionOfType(::Const.FactionType.RF_Beckoned);
 
-		actor.setFaction(beckoned_faction);
+		actor.setFaction(beckoned_faction.getID());
 		this.logDebug(actor.getName() + " temporarily changed to faction " + beckoned_faction.getName() + " with id " + beckoned_faction.getID() +  " from faction " + this.m.OriginalFaction )
 		this.m.OriginalSocket = actor.getSprite("socket").getBrush().Name;
 		actor.getSprite("socket").setBrush("bust_base_beasts");
