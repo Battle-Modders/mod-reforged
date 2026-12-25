@@ -38,8 +38,9 @@
 		}
 
 		local actor = this.getContainer().getActor();
+		local weapon = actor.getMainhandItem();
 		local offhand = actor.getOffhandItem();
-		if (offhand != null && offhand.getID().find("buckler") != null)
+		if (weapon != null && weapon.isDoubleGrippable() && offhand != null && offhand.getID().find("buckler") != null)
 		{
 			if (!actor.isPlacedOnMap() || actor.getTile().getZoneOfControlCountOtherThan(actor.getAlliedFactions()) <= 1)
 				return true;
