@@ -1,6 +1,22 @@
 ::Reforged.HooksMod.hook("scripts/entity/tactical/enemies/hexe", function(q) {
-	q.m.SlavesBeckon <- 0;
-	q.m.SlavesCharm <- 0;
+	// She keeps her charming look for as long as she controls someone through either charm or beckon
+	q.setCharming = @(__original) { function setCharming( _f )
+	{
+		if (!_f)
+		{
+			foreach (skillID in ["actives.charm", "actives.rf_beckon_skill"])
+			{
+				local skill = this.getSkills().getSkillByID(skillID);
+				if (skill != null && skill.m.Slaves.len() != 0)
+				{
+					return;
+				}
+			}
+		}
+
+		__original(_f);
+	}}.setCharming;
+
 	q.onInit = @() { function onInit()
 	{
 		this.actor.onInit();

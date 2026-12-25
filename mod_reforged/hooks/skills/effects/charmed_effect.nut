@@ -10,6 +10,5 @@
 		{
 			this.addTurns(1);
 		}
-		this.m.Master.getContainer().getActor().setCharming(true);
 	}}.onAdded;
 });

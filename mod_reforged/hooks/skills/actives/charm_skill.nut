@@ -41,26 +41,4 @@
 		}
 		return __original(_user, _target);
 	}}.isViableTarget;
-
-	// Overwrite to count slaves together with beckon, requires the actor to have SlavesCharm and SlavesBeckon field in m like hexe
-	q.removeSlave = @() { function removeSlave( _entityID )
-	{
-		local i = this.m.Slaves.find(_entityID);
-
-		if (i != null)
-		{
-			this.m.Slaves.remove(i);
-		}
-
-		this.getContainer().getActor().m.SlavesCharm = this.m.Slaves.len();
-		if (this.isAlive() && this.getContainer().getActor().m.SlavesBeckon == 0 && this.getContainer().getActor().m.SlavesCharm == 0)
-		{
-			this.getContainer().getActor().setCharming(false);
-		}
-	}}.removeSlave;
-
-	// Sprite change is purely handled through onAdded of charm and beckon effects and removeSlave of skills
-	q.onUpdate = @() { function onUpdate( _properties )
-	{
-	}}.onUpdate;
 });

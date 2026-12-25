@@ -2,7 +2,7 @@ this.rf_beckon_skill <- ::inherit("scripts/skills/skill", {
 	m = {
 		Slaves = []
 	},
-	function removeSlave( _entityID, is_swapping_to_charm )
+	function removeSlave( _entityID )
 	{
 		local i = this.m.Slaves.find(_entityID);
 
@@ -11,8 +11,7 @@ this.rf_beckon_skill <- ::inherit("scripts/skills/skill", {
 			this.m.Slaves.remove(i);
 		}
 
-		this.getContainer().getActor().m.SlavesBeckon = this.m.Slaves.len();
-		if (this.isAlive() && !is_swapping_to_charm && this.getContainer().getActor().m.SlavesBeckon == 0 && this.getContainer().getActor().m.SlavesCharm == 0)
+		if (this.m.Slaves.len() == 0 && this.isAlive())
 		{
 			this.getContainer().getActor().setCharming(false);
 		}
@@ -176,13 +175,14 @@ this.rf_beckon_skill <- ::inherit("scripts/skills/skill", {
 
 	function onDeath( _fatalityType )
 	{
-		foreach( id in this.m.Slaves )
+		// Removing the effect calls removeSlave, which changes this.m.Slaves
+		foreach( id in clone this.m.Slaves )
 		{
 			local e = ::Tactical.getEntityByID(id);
 
 			if (e != null)
 			{
-				e.getSkills().removeByID("effects.beckoned");
+				e.getSkills().removeByID("effects.rf_beckoned");
 			}
 		}
 

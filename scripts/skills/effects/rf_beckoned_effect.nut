@@ -5,8 +5,7 @@ this.rf_beckoned_effect <- ::inherit("scripts/skills/skill", {
 		OriginalAgent = null,
 		OriginalSocket = null,
 		Master = null,
-		MovementAPCostAdditional = 1,
-		FlippedBackBeforeCharm = false
+		MovementAPCostAdditional = 1
 	},
 
 	function setMaster( _f )
@@ -170,14 +169,11 @@ this.rf_beckoned_effect <- ::inherit("scripts/skills/skill", {
 			local charmerTile = charmer.getTile();
 			if (charmerTile.getDistanceTo(myTile) == 1)
 			{
-				this.m.FlippedBackBeforeCharm = true;
-				if (!this.m.FlippedBackBeforeCharm)
-				{
-					this.onRemoved();
-				}
 				local charmed = this.new("scripts/skills/effects/charmed_effect");
 				charmed.setMasterFaction(charmer.getFaction() == this.Const.Faction.Player ? this.Const.Faction.PlayerAnimals : charmer.getFaction());
-				charmed.setMaster(charmer.getSkills().getSkillByID("actives.charm"));
+				local charmSkill = charmer.getSkills().getSkillByID("actives.charm");
+				charmed.setMaster(charmSkill);
+				charmSkill.m.Slaves.push(actor.getID());
 				charmed.m.WasBeckoned = true;
 				actor.getSkills().add(charmed);
 				this.removeSelf()
@@ -234,8 +230,7 @@ this.rf_beckoned_effect <- ::inherit("scripts/skills/skill", {
 
 		if (this.m.Master != null)
 		{
-			// pass in to let removeSlave not switch back sprite when being removed for charm
-			this.m.Master.removeSlave(actor.getID(), this.m.FlippedBackBeforeCharm );
+			this.m.Master.removeSlave(actor.getID());
 			this.m.Master = null;
 		}
 	}
