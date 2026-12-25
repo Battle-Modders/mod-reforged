@@ -17,6 +17,12 @@
 			icon = "ui/icons/special.png",
 			text = ::Reforged.Mod.Tooltips.parseString("The target becomes [$ $|Skill+withered_effect]")
 		});
+		ret.push({
+			id = 11,
+			type = "text",
+			icon = "ui/icons/special.png",
+			text = "Only affects living targets"
+		});
 		return ret;
 	}}.getTooltip;
 
