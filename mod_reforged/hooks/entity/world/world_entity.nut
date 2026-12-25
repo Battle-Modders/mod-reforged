@@ -11,6 +11,14 @@
 		this.getFlags().increment("RF_NumCombats");
 	}}.onCombatStarted;
 
+	// Vanilla calls this on the entity that the player attacks or that attacks the player, before gathering the combatants.
+	// Set the target first because contract callbacks gather the combatants inside __original.
+	q.onEnteringCombatWithPlayer = @(__original) { function onEnteringCombatWithPlayer( _isPlayerAttacking = true )
+	{
+		::World.State.m.RF_CombatTarget = ::MSU.asWeakTableRef(this);
+		return __original(_isPlayerAttacking);
+	}}.onEnteringCombatWithPlayer;
+
 	q.clearTroops = @(__original) { function clearTroops()
 	{
 		__original();
@@ -65,6 +73,13 @@
 
 		return ret;
 	}}.getTroopComposition;
+
+	// The conditions that vanilla uses for entities that can join a combat with the player.
+	// Holy sites, for example, aren't attackable, so they never join. Neither are towns, unless a contract changes that.
+	q.RF_canJoinCombat <- { function RF_canJoinCombat()
+	{
+		return this.isAlive() && this.isAttackable() && this.getFaction() != 0 && this.getVisibilityMult() != 0.0;
+	}}.RF_canJoinCombat;
 
 	// Contracts that target this entity and are known to the player.
 	q.RF_getKnownContractsTooltip <- { function RF_getKnownContractsTooltip()
