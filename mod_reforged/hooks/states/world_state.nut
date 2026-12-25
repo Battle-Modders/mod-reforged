@@ -172,20 +172,9 @@
 			return entities.filter(@(_, _e) !_e.isLocation() || !_e.RF_canJoinCombat() || ::MSU.isEqual(_e, choice.Nearest));
 		};
 
-		local ret = null;
-		local err = null;
-		try
-		{
-			ret = _func();
-		}
-		catch (_e)
-		{
-			err = _e;
-		}
+		local ret = _func();
 
 		::World.getAllEntitiesAtPos = original_getAllEntitiesAtPos;
-		if (err != null)
-			throw err;
 
 		return ret;
 	}}.RF_callWithCombatFilter;
