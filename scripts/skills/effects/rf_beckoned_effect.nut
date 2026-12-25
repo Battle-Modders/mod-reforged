@@ -157,28 +157,7 @@ this.rf_beckoned_effect <- ::inherit("scripts/skills/skill", {
 		_properties.IsAffectedByLosingHitpoints = false;
 		_properties.MovementAPCostAdditional += this.m.MovementAPCostAdditional;
 
-		// Charm when 1 tile with master
-		if (this.m.Master == null)
-			return;
-
 		local actor = this.getContainer().getActor();
-		local charmer = this.getCharmer();
-		if (actor.isPlacedOnMap() && charmer.isPlacedOnMap())
-		{
-			local myTile = actor.getTile();
-			local charmerTile = charmer.getTile();
-			if (charmerTile.getDistanceTo(myTile) == 1)
-			{
-				local charmed = this.new("scripts/skills/effects/charmed_effect");
-				charmed.setMasterFaction(charmer.getFaction() == this.Const.Faction.Player ? this.Const.Faction.PlayerAnimals : charmer.getFaction());
-				local charmSkill = charmer.getSkills().getSkillByID("actives.charm");
-				charmed.setMaster(charmSkill);
-				charmSkill.m.Slaves.push(actor.getID());
-				charmed.m.WasBeckoned = true;
-				actor.getSkills().add(charmed);
-				this.removeSelf()
-			}
-		}
 
 		// Sprite
 		if (this.m.TurnsLeft != 0)
@@ -252,12 +231,52 @@ this.rf_beckoned_effect <- ::inherit("scripts/skills/skill", {
 
 	function onTurnStart()
 	{
-		if (this.m.Master != null)
+		if (this.m.Master != null && !this.m.Master.isAlive())
 		{
-			if (!this.m.Master.isAlive())
-			{
-				this.removeSelf();
-			}
+			this.removeSelf();
+			return;
 		}
+
+		// The master came to him since his last turn. He plays this turn as a charmed character.
+		this.switchToCharmed(false);
+	}
+
+	function onMovementFinished()
+	{
+		// If he arrives during his own turn, then that turn ends
+		this.switchToCharmed(this.getContainer().getActor().isTurnStarted());
+	}
+
+	// Replaces this effect with the charmed effect if the character is adjacent to his master.
+	// Only call this from skill events: skill_container is locked (IsUpdating) during them, so the changes are queued and
+	// then applied together by the update that ends the event: first onRemoved of this effect, which restores the original
+	// faction and agent, then onAdded of the charmed effect. In onUpdate they would stay queued until some later update.
+	function switchToCharmed( _endTurn )
+	{
+		if (this.m.Master == null || !this.m.Master.isAlive())
+		{
+			return;
+		}
+
+		local actor = this.getContainer().getActor();
+		local charmer = this.getCharmer();
+		if (!actor.isPlacedOnMap() || !charmer.isPlacedOnMap() || actor.getTile().getDistanceTo(charmer.getTile()) != 1)
+		{
+			return;
+		}
+
+		local charmSkill = charmer.getSkills().getSkillByID("actives.charm");
+		if (charmSkill == null)
+		{
+			return;
+		}
+
+		local charmed = ::new("scripts/skills/effects/charmed_effect");
+		charmed.setMasterFaction(charmer.getFaction() == ::Const.Faction.Player ? ::Const.Faction.PlayerAnimals : charmer.getFaction());
+		charmed.setMaster(charmSkill);
+		charmed.m.RF_IsEndingTurn = _endTurn;
+		charmSkill.m.Slaves.push(actor.getID());
+		actor.getSkills().add(charmed);
+		this.removeSelf();
 	}
 });
