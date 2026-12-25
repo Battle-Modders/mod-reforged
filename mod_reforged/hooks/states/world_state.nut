@@ -3,6 +3,9 @@
 	// Vanilla's LastEnteredLocation can't be used for this because it isn't updated when a party is fought.
 	q.m.RF_CombatTarget <- null;
 
+	// The locations chosen for the combat dialog, see RF_chooseCombatLocations(). Only set while the dialog is open.
+	q.m.RF_CombatChoice <- null;
+
 	q.startNewCampaign = @(__original) { function startNewCampaign()
 	{
 		__original();
@@ -68,6 +71,7 @@
 	q.onCombatFinished = @(__original) { function onCombatFinished()
 	{
 		this.m.RF_CombatTarget = null;
+		this.m.RF_CombatChoice = null;
 		return __original();
 	}}.onCombatFinished;
 
@@ -77,6 +81,8 @@
 	// - A unique location only joins when the player attacks it directly, and then nothing else joins.
 	// Vanilla gathers the combatants with ::World.getAllEntitiesAtPos(), both here and in getLocalCombatProperties(),
 	// so we filter its result while vanilla does that.
+	// Vanilla gathers them again when the player engages. A location without defenders has forfeited and died by then,
+	// so we keep the choice while the dialog is open. Otherwise a location that the dialog didn't list would join instead.
 	q.showCombatDialog = @(__original) { function showCombatDialog( _isPlayerInitiated = true, _isCombatantsVisible = true, _allowFormationPicking = true, _properties = null, _pos = null )
 	{
 		if (_properties != null)
@@ -85,7 +91,13 @@
 		if (_pos == null)
 			_pos = this.m.Player.getPos();
 
-		return this.RF_callWithCombatFilter(_pos, @() __original(_isPlayerInitiated, _isCombatantsVisible, _allowFormationPicking, _properties, _pos));
+		this.m.RF_CombatChoice = this.RF_chooseCombatLocations(_pos);
+		local ret = this.RF_callWithCombatFilter(_pos, @() __original(_isPlayerInitiated, _isCombatantsVisible, _allowFormationPicking, _properties, _pos));
+		// Vanilla doesn't open the dialog if there are no opponents
+		if (this.m.EngageCombatPos == null)
+			this.m.RF_CombatChoice = null;
+
+		return ret;
 	}}.showCombatDialog;
 
 	// VanillaFix: See showCombatDialog()
@@ -94,13 +106,24 @@
 		return this.RF_callWithCombatFilter(_pos, @() __original(_pos, _ignoreNoEnemies));
 	}}.getLocalCombatProperties;
 
+	// The fields are weak references, or null if there is no such location. A chosen location that has died since still
+	// counts as chosen, so compare the fields with null instead of using ::MSU.isNull().
+	// Nearest is filled in when the combatants are gathered.
+	q.RF_chooseCombatLocations <- { function RF_chooseCombatLocations( _pos )
+	{
+		local unique = this.RF_getAttackedUniqueLocation(_pos);
+		return {
+			Unique = unique == null ? null : ::MSU.asWeakTableRef(unique),
+			Nearest = null
+		};
+	}}.RF_chooseCombatLocations;
+
 	// Calls _func while we change ::World.getAllEntitiesAtPos() to leave out the entities that may not join a combat at _pos
 	q.RF_callWithCombatFilter <- { function RF_callWithCombatFilter( _pos, _func )
 	{
 		local state = this;
-		local unique = this.RF_getAttackedUniqueLocation(_pos);
 		// Kept between queries, because vanilla repeats the query with a larger radius if there is an ongoing battle
-		local nearest = null;
+		local choice = this.m.RF_CombatChoice != null ? this.m.RF_CombatChoice : this.RF_chooseCombatLocations(_pos);
 
 		local original_getAllEntitiesAtPos = ::World.getAllEntitiesAtPos;
 		::World.getAllEntitiesAtPos = function( _queryPos, _radius )
@@ -110,13 +133,17 @@
 			if (_queryPos.X != _pos.X || _queryPos.Y != _pos.Y)
 				return entities;
 
-			if (unique != null)
-				return entities.filter(@(_, _e) _e.isPlayerControlled() || ::MSU.isEqual(_e, unique));
+			if (choice.Unique != null)
+				return entities.filter(@(_, _e) _e.isPlayerControlled() || ::MSU.isEqual(_e, choice.Unique));
 
-			if (nearest == null)
-				nearest = state.RF_getNearestCombatLocation(entities, _pos);
+			if (choice.Nearest == null)
+			{
+				local nearest = state.RF_getNearestCombatLocation(entities, _pos);
+				if (nearest != null)
+					choice.Nearest = ::MSU.asWeakTableRef(nearest);
+			}
 
-			return entities.filter(@(_, _e) !_e.isLocation() || !_e.RF_canJoinCombat() || ::MSU.isEqual(_e, nearest));
+			return entities.filter(@(_, _e) !_e.isLocation() || !_e.RF_canJoinCombat() || ::MSU.isEqual(_e, choice.Nearest));
 		};
 
 		local ret = null;

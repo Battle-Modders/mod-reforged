@@ -305,6 +305,65 @@ local function enterOnly( _location )
 	});
 }, { Phase = ::BBTest.Phase.World });
 
+::BBTest.add("combat locations: no other location replaces one that forfeited in the dialog", function() {
+	runScene(function( _s ) {
+		local state = ::World.State;
+		local dialog = state.m.CombatDialog;
+		// Shows the dialog for an attack on _location and gathers the combatants while it is still open, like engaging does
+		local engage = function( _location )
+		{
+			_location.m.Troops = [];
+			_location.m.IsSpawningDefenders = false;
+			_location.onEnteringCombatWithPlayer();
+			local origShow = dialog.show;
+			local banners = null;
+			local ret = null;
+			local err = null;
+			dialog.show = function( _entities, _allyBanners, _enemyBanners, _allowDisengage, _allowFormationPicking, _text, _image, _disengageText = "Cancel" )
+			{
+				banners = _enemyBanners;
+			};
+			try
+			{
+				state.showCombatDialog();
+				ret = state.getLocalCombatProperties(state.m.EngageCombatPos).Parties.map(@(_p) _p.getBanner());
+			}
+			catch (_e)
+			{
+				err = _e;
+			}
+			dialog.show = origShow;
+			if (state.m.MenuStack.hasBacksteps())
+				state.m.MenuStack.pop(true);
+			if (err != null)
+				throw err;
+
+			::BBTest.assertEq(false, _location.isAlive(), "the undefended location should have forfeited");
+			::BBTest.assertEq(null, state.m.RF_CombatChoice, "closing the dialog should clear the choice");
+			return { Dialog = _s.join(banners), Properties = _s.join(ret) };
+		}
+
+		_s.addLocation("Camp", 30);
+		local result = engage(_s.addLocation("Empty", 5));
+		::BBTest.assertEq("", result.Dialog, "enter an empty camp (dialog)");
+		::BBTest.assertEq("", result.Properties, "enter an empty camp (properties)");
+
+		_s.addParty("Party", 20);
+		result = engage(_s.addLocation("Empty2", 5));
+		::BBTest.assertEq("Party", result.Dialog, "enter an empty camp near a party (dialog)");
+		::BBTest.assertEq("Party", result.Properties, "enter an empty camp near a party (properties)");
+
+		local unique = _s.addUnique("Unique", 5);
+		unique.m.IsDestructible = true;
+		unique.onBeforeCombatStarted = function() { this.location.onBeforeCombatStarted(); }; // Reforged adds troops here
+		result = engage(unique);
+		::BBTest.assertEq("", result.Dialog, "attack an empty unique location (dialog)");
+		::BBTest.assertEq("", result.Properties, "attack an empty unique location (properties)");
+
+		_s.check("Camp Party", @() null, "the camp joins the next combat again");
+	});
+}, { Phase = ::BBTest.Phase.World });
+
 ::BBTest.add("combat locations: leaving through an enter event clears the target", function() {
 	runScene(function( _s ) {
 		local state = ::World.State;

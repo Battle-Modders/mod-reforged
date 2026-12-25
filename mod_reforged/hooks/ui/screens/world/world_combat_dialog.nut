@@ -3,6 +3,7 @@
 	q.hide = @(__original) { function hide()
 	{
 		::World.State.m.RF_CombatTarget = null;
+		::World.State.m.RF_CombatChoice = null;
 		return __original();
 	}}.hide;
 });
