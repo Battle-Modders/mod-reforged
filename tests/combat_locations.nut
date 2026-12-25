@@ -432,6 +432,80 @@ local function waitOrGiveUp( _func, _seconds, _what )
 	});
 }
 
+// Engages an undefended camp next to a defended one through the real dialog
+local function addEmptyCampTest( _isShowingDefenders )
+{
+	::BBTest.add("combat locations: engaging an empty camp that " + (_isShowingDefenders ? "shows" : "hides") + " its defenders returns to the world map", function() {
+		local isDialogReady = @() ::World.State.m.CombatDialog.isVisible() && !::World.State.m.CombatDialog.isAnimating();
+		local isDialogClosed = @() !::World.State.m.CombatDialog.isVisible() && !::World.State.m.CombatDialog.isAnimating();
+		local state = ::World.State;
+		local player = state.getPlayer();
+		local oldPos = player.getPos();
+		local devSetting = ::Reforged.Mod.ModSettings.getSetting("Dev_SpawnsInfo");
+		local oldDev = devSetting.getValue();
+		local tile = findEmptySpot();
+		local orcs = ::World.FactionManager.getFactionOfType(::Const.FactionType.Orcs).getID();
+		local camps = [];
+		foreach (t in [tile, tile.getNextTile(0)])
+		{
+			local camp = ::World.spawnLocation("scripts/entity/world/locations/orc_ruins_location", t.Coords);
+			camp.setFaction(orcs);
+			camp.onSpawned();
+			camps.push(camp);
+		}
+		local empty = camps[0];
+		local defended = camps[1];
+		defended.setPos(::createVec(tile.Pos.X + 30, tile.Pos.Y));
+		defended.onBeforeCombatStarted();
+		empty.m.Troops = [];
+		empty.setResources(0);
+		empty.m.IsShowingDefenders = _isShowingDefenders;
+		devSetting.set(false); // it makes all locations show their defenders
+		player.setPos(tile.Pos);
+
+		// Only collect the results here and check them after the cleanup
+		local result = { Dialog = false, Closed = false, Loading = false, WorldVisible = false, Backsteps = true };
+		empty.onEnteringCombatWithPlayer();
+		state.showCombatDialog();
+		yield waitOrGiveUp(isDialogReady, 10, "the combat dialog");
+		result.Dialog = isDialogReady();
+		if (result.Dialog)
+		{
+			state.combat_dialog_module_onEngagePressed();
+			result.Loading = ::LoadingScreen.isVisible() || ::LoadingScreen.isAnimating();
+			yield waitOrGiveUp(isDialogClosed, 10, "the combat dialog to close");
+			yield ::BBTest.waitMs(1000);
+			result.Closed = isDialogClosed();
+			result.Loading = result.Loading || ::LoadingScreen.isVisible() || ::LoadingScreen.isAnimating();
+			result.WorldVisible = state.isVisible() && state.m.WorldScreen.isVisible();
+			result.Backsteps = state.m.MenuStack.hasBacksteps();
+		}
+		local isEmptyAlive = empty.isAlive();
+		local isDefendedAlive = defended.isAlive();
+
+		if (state.m.MenuStack.hasBacksteps())
+			state.m.MenuStack.pop(true);
+		state.m.RF_CombatTarget = null;
+		player.setPos(oldPos);
+		devSetting.set(oldDev);
+		foreach (camp in camps)
+		{
+			if (camp.isAlive())
+				camp.die();
+		}
+
+		::BBTest.assert(result.Dialog, "the combat dialog didn't open");
+		::BBTest.assertEq(false, result.Loading, "the loading screen shouldn't be shown");
+		::BBTest.assert(result.Closed, "the combat dialog should be closed");
+		::BBTest.assertEq(false, result.Backsteps, "the menu stack should be empty");
+		::BBTest.assert(result.WorldVisible, "the world map and its UI should be visible");
+		::BBTest.assertEq(false, isEmptyAlive, "the empty camp should have forfeited");
+		::BBTest.assertEq(true, isDefendedAlive, "the defended camp should be left alone");
+	}, { Phase = ::BBTest.Phase.World });
+}
+addEmptyCampTest(true);
+addEmptyCampTest(false);
+
 ::BBTest.add("combat locations: engaging a unique location through the dialog starts the combat with only that location", function() {
 	local isDialogReady = @() ::World.State.m.CombatDialog.isVisible() && !::World.State.m.CombatDialog.isAnimating();
 	local isCombatReady = @() ::BBTest.isInCombat() && !::LoadingScreen.isVisible() && ::Tactical.TurnSequenceBar.getActiveEntity() != null;

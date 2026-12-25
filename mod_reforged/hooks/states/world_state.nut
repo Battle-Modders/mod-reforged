@@ -106,6 +106,32 @@
 		return this.RF_callWithCombatFilter(_pos, @() __original(_pos, _ignoreNoEnemies));
 	}}.getLocalCombatProperties;
 
+	// VanillaFix: Vanilla gets stuck in the loading screen if there is nobody to fight, e.g. at a camp that a contract emptied.
+	// Close the dialog instead and let the undefended location forfeit, as it does in vanilla when a combat starts.
+	q.combat_dialog_module_onEngagePressed = @(__original) { function combat_dialog_module_onEngagePressed()
+	{
+		// Scripted combats bring their own combatants
+		if (this.m.CombatProperties != null)
+			return __original();
+
+		// The normal radius is enough, because vanilla only uses the larger one if there is a party in the normal one
+		local pos = this.m.EngageCombatPos;
+		local combatants = this.RF_callWithCombatFilter(pos, @() ::World.getAllEntitiesAtPos(pos, ::Const.World.CombatSettings.CombatPlayerDistance));
+		combatants = combatants.filter(@(_, _e) !_e.isPlayerControlled() && _e.RF_canJoinCombat());
+		foreach (entity in combatants)
+		{
+			if (!entity.isLocation() || entity.RF_hasDefenders())
+				return __original();
+		}
+
+		// Forfeit after closing the dialog, because events can't be shown while it is open
+		if (this.m.MenuStack.pop())
+		{
+			foreach (location in combatants)
+				location.onBeforeCombatStarted();
+		}
+	}}.combat_dialog_module_onEngagePressed;
+
 	// The fields are weak references, or null if there is no such location. A chosen location that has died since still
 	// counts as chosen, so compare the fields with null instead of using ::MSU.isNull().
 	// Nearest is filled in when the combatants are gathered.
