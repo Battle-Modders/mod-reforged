@@ -96,6 +96,8 @@ this.rf_beckoned_effect <- ::inherit("scripts/skills/skill", {
 		this.logDebug(actor.getName() + " temporarily changed to faction " + beckonedFactionID + " from faction " + this.m.OriginalFaction);
 		this.m.OriginalSocket = actor.getSprite("socket").getBrush().Name;
 		actor.getSprite("socket").setBrush("bust_base_beasts");
+		// Vanilla uses this flag to kill charmed brothers when the battle is lost
+		actor.getFlags().set("Charmed", true);
 		actor.setDirty(true);
 
 		if (this.m.SoundOnUse.len() != 0)
@@ -194,10 +196,18 @@ this.rf_beckoned_effect <- ::inherit("scripts/skills/skill", {
 			if (this.m.OriginalAgent != null)
 			{
 				actor.setAIAgent(this.m.OriginalAgent);
+
+				// Vanilla applies this to the current agent of each brother when the player orders the retreat, which was our temporary one
+				if (::Tactical.State.isAutoRetreat() && ::MSU.isKindOf(actor, "player"))
+				{
+					this.m.OriginalAgent.setUseHeat(true);
+					this.m.OriginalAgent.getProperties().BehaviorMult[::Const.AI.Behavior.ID.Retreat] = 1.0;
+				}
 			}
 
 			actor.setFaction(this.m.OriginalFaction);
 			actor.getSprite("socket").setBrush(this.m.OriginalSocket);
+			actor.getFlags().set("Charmed", false);
 		}
 
 		actor.setDirty(true);
@@ -217,6 +227,17 @@ this.rf_beckoned_effect <- ::inherit("scripts/skills/skill", {
 	function onDeath( _fatalityType )
 	{
 		this.onRemoved();
+	}
+
+	// Same as in vanilla charmed_effect
+	function onCombatFinished()
+	{
+		if (::Tactical.Entities.getInstancesNum(::Const.Faction.Player) == 0)
+		{
+			this.getContainer().getActor().kill(null, null, ::Const.FatalityType.Suicide);
+		}
+
+		this.skill.onCombatFinished();
 	}
 
 	function onTurnEnd()
