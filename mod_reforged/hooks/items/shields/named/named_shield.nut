@@ -24,7 +24,8 @@
 		}
 	}}.onPutIntoBag;
 
-	// Vanilla logic but remove rolling Condition
+	// Vanilla logic but remove rolling Condition, and only roll RangedDefense
+	// if the shield has any, as multiplying 0 would waste the roll (e.g. bucklers).
 	q.randomizeValues = @() { function randomizeValues()
 	{
 		local available = [];
@@ -32,10 +33,13 @@
 		{
 			_i.m.MeleeDefense = ::Math.round(_i.m.MeleeDefense * ::Math.rand(120, 140) * 0.01);
 		});
-		available.push(function( _i )
+		if (this.m.RangedDefense > 0)
 		{
-			_i.m.RangedDefense = ::Math.round(_i.m.RangedDefense * ::Math.rand(120, 140) * 0.01);
-		});
+			available.push(function( _i )
+			{
+				_i.m.RangedDefense = ::Math.round(_i.m.RangedDefense * ::Math.rand(120, 140) * 0.01);
+			});
+		}
 		available.push(function( _i )
 		{
 			_i.m.FatigueOnSkillUse = _i.m.FatigueOnSkillUse - ::Math.rand(1, 3);
