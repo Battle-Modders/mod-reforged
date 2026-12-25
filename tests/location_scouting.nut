@@ -824,6 +824,17 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 			::BBTest.assertEq(baselineLen, captured.Entities.len(), "outer scouted camp must not alter combat dialog entities for inner encounter");
 			::BBTest.assertEq(baselineText, captured.Text, "outer scouted camp must not alter combat dialog text for inner encounter");
 
+			// A second hidden camp within CombatPlayerDistance doesn't join the combat. Vanilla would stop gathering at it and
+			// leave out the parties after it.
+			local outerPos = outerLoc.getPos();
+			outerLoc.setPos(::createVec(innerPos.X + ::Const.World.CombatSettings.CombatPlayerDistance * 0.5, innerPos.Y));
+			captureCombatDialog(true, true);
+			::BBTest.assert(::MSU.isEqual(captured.Location, loc), "only the attacked one of two hidden camps should be recorded");
+			::BBTest.assertEq(baselineText, captured.Text, "a second hidden camp must not hide the combatants");
+			::BBTest.assertEq(baselineLen, captured.Entities.len(), "a second hidden camp must not change the listed combatants");
+			::BBTest.assertEq(format("<span style=\"color:%s\">Unknown garrison</span>", negColor), captured.Entities[baselineLen - 1].Name, "only the attacked camp should be mentioned");
+			outerLoc.setPos(outerPos);
+
 			// A scouted but abandoned camp adds no troop rows next to the patrol
 			local patrolRows = baselineLen - 1;
 			loc.m.Troops = [];
