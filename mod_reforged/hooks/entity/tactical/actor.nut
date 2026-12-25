@@ -348,6 +348,28 @@
 		return playerRelevantDamage / this.m.RF_DamageReceived.Total >= 0.5;
 	}}.RF_canDropLootForPlayer;
 
+	// Skills may depend on the zones of control on their actor's tile during onUpdate, e.g. double_grip with a buckler.
+	// So we update the adjacent actors affected by a change of our zone of control. Every such change goes through this
+	// function: movement, death, stun, fleeing, rallying, spawning and changing faction.
+	q.setZoneOfControl = @(__original) { function setZoneOfControl( _t, _f )
+	{
+		local wasExerting = this.m.IsExertingZoneOfControl;
+		__original(_t, _f);
+
+		if (this.m.IsExertingZoneOfControl == wasExerting)
+			return;
+
+		// The entities are also removed from the map when the tactical scene is cleared after the battle
+		if (!("State" in ::Tactical) || ::Tactical.State == null || ::Tactical.State.isBattleEnded())
+			return;
+
+		foreach (actor in ::Tactical.Entities.getAdjacentActors(_t))
+		{
+			if (!actor.isAlliedWith(this))
+				actor.getSkills().update();
+		}
+	}}.setZoneOfControl;
+
 	// Calculate the amount of fatigue that this actor would build up if they leave the tile they are on and dodge all zone of control attacks
 	q.RF_getZOCEvasionFatigue <- { function RF_getZOCEvasionFatigue()
 	{
