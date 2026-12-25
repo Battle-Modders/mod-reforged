@@ -41,16 +41,21 @@ this.perk_rf_combo <- ::inherit("scripts/skills/skill", {
 
 	function onBeforeAnySkillExecuted( _skill, _targetTile, _targetEntity, _forFree )
 	{
+		// A free skill may be used during the execution of a skill that costs AP
+		// so it must not overwrite the value set by that skill
+		if (_forFree)
+			return;
+
 		// We do this in onBeforeAnySkillExecuted because some skills remove themselves after executing them
 		// or some other effects may be triggered which may change the skill's ActionPointCost after execution
 		// and in both these cases getActionPointCost() will not give us the intended value in onAnySkillExecuted
-		this.m.IsUsingValidSkill = !(_forFree || _skill.getActionPointCost() == 0);
+		this.m.IsUsingValidSkill = _skill.getActionPointCost() != 0;
 	}
 
 	function onAnySkillExecutedFully( _skill, _targetTile, _targetEntity, _forFree )
 	{
 		// free skill does not interfere with combo at all
-		if (!this.m.IsUsingValidSkill)
+		if (_forFree || !this.m.IsUsingValidSkill)
 			return;
 
 		this.m.IsInEffect = !this.m.IsInEffect;
