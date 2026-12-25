@@ -141,7 +141,9 @@
 		local target = _tag.Target;
 		local isLast = _tag.IsLast;
 
-		if (user.isAlive() && target.isAlive() && skill.getContainer() != null)
+		// The skills are removed if the weapon breaks during the attacks. Their container is then
+		// an empty WeakTableRef instead of null, so we have to use ::MSU.isNull.
+		if (user.isAlive() && target.isAlive() && !::MSU.isNull(skill.getContainer()) && !::MSU.isNull(followup.getContainer()))
 		{
 			followup.m.IsHidden = false;
 			followup.useForFree(target.getTile());
@@ -151,7 +153,8 @@
 		if (isLast)
 		{
 			// skill.m.IsDoingAttackMove = true;
-			skill.getContainer().setBusy(false);
+			// Use the container of the user because the skill may have been removed from it by now
+			user.getSkills().setBusy(false);
 		}
 	}}.onAdditionalAttack;
 
