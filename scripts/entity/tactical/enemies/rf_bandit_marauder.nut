@@ -172,7 +172,11 @@ this.rf_bandit_marauder <- ::inherit("scripts/entity/tactical/human", {
 			}
 			else
 			{
-				this.m.Skills.add(::new("scripts/skills/perks/perk_mastery_polearm"));
+				// The Executioner's Sword also ends up here but has a range of 1, so Polearm Mastery is not meant for it
+				if (mainhandItem.getRangeMax() == 2)
+				{
+					this.m.Skills.add(::new("scripts/skills/perks/perk_mastery_polearm"));
+				}
 				this.m.Skills.add(::new("scripts/skills/perks/perk_rf_formidable_approach"));
 			}
 		}
