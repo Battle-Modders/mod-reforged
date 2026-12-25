@@ -24,20 +24,6 @@ this.rf_cleaving_swing_skill <- ::inherit("scripts/skills/actives/swing", {
 		this.m.AIBehaviorID = ::Const.AI.Behavior.ID.Swing;
 	}
 
-	function addResources()
-	{
-		this.swing.addResources();
-		foreach (r in this.m.SoundsA)
-		{
-			::Tactical.addResource(r);
-		}
-
-		foreach (r in this.m.SoundsB)
-		{
-			::Tactical.addResource(r);
-		}
-	}
-
 	function getTooltip()
 	{
 		local ret = this.getDefaultTooltip();
