@@ -40,7 +40,7 @@
 
 		local function isSkillValid( _skill )
 		{
-			return _skill.getBaseValue("ActionPointCost") <= 4 && _skill.isDuelistValid();
+			return _skill != null && _skill.getBaseValue("ActionPointCost") <= 4 && _skill.isDuelistValid();
 		}
 
 		if (_weapon.isEquipped())
