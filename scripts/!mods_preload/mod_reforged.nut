@@ -206,6 +206,20 @@ foreach (requirement in requiredMods)
 	{
 		func();
 	}
+
+	// TODO: Remove during next save incompatible build.
+	local original_scriptFilenameByHash = ::IO.scriptFilenameByHash;
+	::IO.scriptFilenameByHash = function( _hash )
+	{
+		switch (_hash)
+		{
+			// Map named_rf_estoc to vanilla named_estoc
+			case 2127217785: return "scripts/items/weapons/named/named_estoc";
+			// Map rf_estoc to vanilla estoc
+			case -891210391: return "scripts/items/weapons/estoc";
+		}
+		return original_scriptFilenameByHash(_hash);
+	}
 }, ::Hooks.QueueBucket.Late);
 
 ::Reforged.HooksMod.queue(queueLoadOrder, function() {

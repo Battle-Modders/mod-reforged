@@ -3,7 +3,6 @@
 
 local namedMeleeWeapons = [
 	"weapons/named/named_rf_battle_axe",
-	"weapons/named/named_rf_estoc",
 	"weapons/named/named_rf_poleflail",
 	"weapons/named/named_rf_swordstaff",
 	"weapons/named/named_rf_halberd",
