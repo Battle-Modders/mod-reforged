@@ -51,3 +51,12 @@ for (local i = 0; i < 100; i++) {
 }
 
 addFaction("RF_Beckoned", ::createColor("#444444"), "bust_base_beasts", [], allies, []);
+
+// ... and everyone is allied with them. Only scenario mode uses this table, the campaign uses the alliances of the faction manager
+foreach (alliance in ::Const.FactionAlliance)
+{
+	if (alliance.find(::Const.Faction.RF_Beckoned) == null)
+	{
+		alliance.push(::Const.Faction.RF_Beckoned);
+	}
+}

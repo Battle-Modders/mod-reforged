@@ -78,7 +78,18 @@
 		this.RF_createBeckonedAlliances();
 	}}.createAlliances;
 
+	// Saves from before the Beckoned faction existed don't contain it. It must be added on load, because
+	// tactical_entity_manager sizes its arrays by the number of factions at the start of a battle.
+	q.onDeserialize = @(__original) { function onDeserialize( _in )
+	{
+		__original(_in);
 
+		if (this.getFactionOfType(::Const.FactionType.RF_Beckoned) == null)
+		{
+			this.RF_createBeckoned();
+			this.RF_createBeckonedAlliances();
+		}
+	}}.onDeserialize;
 
 	q.runSimulation = @(__original) { function runSimulation()
 	{

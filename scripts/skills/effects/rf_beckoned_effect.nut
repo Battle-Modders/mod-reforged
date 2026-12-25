@@ -91,11 +91,10 @@ this.rf_beckoned_effect <- ::inherit("scripts/skills/skill", {
 
 		// Swap to special faction
 		this.m.OriginalFaction = actor.getFaction();
-		this.createOnFly()
-		local beckoned_faction = ::World.FactionManager.getFactionOfType(::Const.FactionType.RF_Beckoned);
-
-		actor.setFaction(beckoned_faction.getID());
-		this.logDebug(actor.getName() + " temporarily changed to faction " + beckoned_faction.getName() + " with id " + beckoned_faction.getID() +  " from faction " + this.m.OriginalFaction )
+		// There is no FactionManager in scenario mode, factions are identified by ::Const.Faction there
+		local beckonedFactionID = ::Tactical.State.isScenarioMode() ? ::Const.Faction.RF_Beckoned : ::World.FactionManager.getFactionOfType(::Const.FactionType.RF_Beckoned).getID();
+		actor.setFaction(beckonedFactionID);
+		this.logDebug(actor.getName() + " temporarily changed to faction " + beckonedFactionID + " from faction " + this.m.OriginalFaction);
 		this.m.OriginalSocket = actor.getSprite("socket").getBrush().Name;
 		actor.getSprite("socket").setBrush("bust_base_beasts");
 		actor.setDirty(true);
@@ -264,50 +263,6 @@ this.rf_beckoned_effect <- ::inherit("scripts/skills/skill", {
 			{
 				this.removeSelf();
 			}
-		}
-	}
-
-	function createOnFly()
-	{
-		if (::World.FactionManager.getFactionOfType(::Const.FactionType.RF_Beckoned) != null)
-		{
-			return;
-		}
-		local highest = 0;
-		foreach (v in ::Const.FactionTrait)
-		{
-			if (typeof v == "integer" && v > highest)
-			{
-				highest = v;
-			}
-		}
-		local function addFaction( _key, _color, _base, _actions, _alliance, _battleTracks )
-			{
-				::Const.FactionType[_key] <- ::Const.FactionType.COUNT;
-				::Const.FactionType.COUNT++;
-				::Const.Faction[_key] <- ::Const.Faction.COUNT;
-				::Const.Faction.COUNT++;
-				::Const.FactionColor.push(_color);
-				::Const.FactionBase.push(_base);
-				::Const.FactionAlliance.push(_alliance);
-				::Const.FactionTrait[_key] <- ++highest;
-				::Const.FactionTrait.Actions.push(_actions);
-				::Const.Music.BattleTracks.push(_battleTracks);
-			}
-		local faction_allies = array(100);
-		for (local i = 0; i < 100; i++) {
-			faction_allies[i] = i;
-		}
-		addFaction("RF_Beckoned", ::createColor("#444444"), "bust_base_beasts", [], faction_allies, []);
-
-		if (::World != null && ::World.FactionManager != null)
-		{
-			local f = ::new("scripts/factions/rf_beckoned_faction");
-			f.setID(::World.FactionManager.m.Factions.len());
-			f.setName("Beckoned");
-			f.setDiscovered(true);
-			::World.FactionManager.m.Factions.push(f);
-			::World.FactionManager.RF_createBeckonedAlliances();
 		}
 	}
 });
