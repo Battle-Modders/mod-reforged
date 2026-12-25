@@ -21,7 +21,7 @@
 			}
 			else if (::MSU.isKindOf(_obj, "rf_anatomist_potion_effect"))
 			{
-				local path = ::IO.scriptFilenameByHash(_obj);
+				local path = ::IO.scriptFilenameByHash(_obj.ClassNameHash);
 				foreach (info in this.Infos)
 				{
 					if (info.EffectScript == path)
