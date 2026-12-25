@@ -73,6 +73,8 @@ this.rf_sanguine_curse_effect <- ::inherit("scripts/skills/skill", {
 		if (!::MSU.isNull(this.m.Caster) && this.m.Caster.isPlacedOnMap() && this.m.Caster.isAlive())
 		{
 			local actor = this.getContainer().getActor();
+			// Keep a local reference: if the damage kills the victim, onDeath() clears this.m.Caster
+			local caster = this.m.Caster;
 			this.spawnIcon("rf_sanguine_curse_effect", actor.getTile());
 			local hitInfo = clone ::Const.Tactical.HitInfo;
 			hitInfo.DamageRegular = this.m.Damage;
@@ -80,12 +82,12 @@ this.rf_sanguine_curse_effect <- ::inherit("scripts/skills/skill", {
 			hitInfo.BodyPart = ::Const.BodyPart.Body;
 			hitInfo.BodyDamageMult = 1.0;
 			hitInfo.FatalityChanceMult = 0.0;
-			actor.onDamageReceived(this.m.Caster, this, hitInfo);
+			actor.onDamageReceived(caster, this, hitInfo);
 			if (this.m.SoundOnUse.len() != 0)
 			{
 				::Sound.play(this.m.SoundOnUse[::Math.rand(0, this.m.SoundOnUse.len() - 1)], ::Const.Sound.Volume.RacialEffect, actor.getPos());
 			}
-			this.m.Caster.setHitpoints(::Math.min(this.m.Caster.getHitpointsMax(), this.m.Caster.getHitpoints() + this.m.Damage));
+			caster.setHitpoints(::Math.min(caster.getHitpointsMax(), caster.getHitpoints() + this.m.Damage));
 		}
 
 		if (--this.m.TurnsLeft == 0)
