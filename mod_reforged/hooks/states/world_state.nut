@@ -54,7 +54,9 @@
 
 		this.m.RF_LookoutSlowMoEndTime = 0.0;
 
-		if (_restoreMessage && !this.isPaused() && ("TopbarDayTimeModule" in ::World) && ::World.TopbarDayTimeModule != null)
+		// Check IsGamePaused instead of isPaused(): vanilla only updates the message when IsGamePaused changes,
+		// so when an auto-pause (e.g. opening a screen) cancels the slow motion we have to restore it ourselves.
+		if (_restoreMessage && !this.m.IsGamePaused && ("TopbarDayTimeModule" in ::World) && ::World.TopbarDayTimeModule != null)
 		{
 			if (::World.Assets.isCamping())
 			{
@@ -122,7 +124,7 @@
 	{
 		if (this.m.RF_LookoutSlowMoEndTime > 0.0)
 		{
-			this.RF_cancelLookoutSlowMotion(false);
+			this.RF_cancelLookoutSlowMotion(!_f);
 			if (_f || this.m.IsGameAutoPaused)
 			{
 				// Restore pre-slow-mo speed before vanilla setPause() snapshots ::World.getSpeedMult() into LastWorldSpeedMult.

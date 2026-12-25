@@ -110,6 +110,9 @@ local function cleanupWorldTest()
 
 	restoreLookout();
 	restoreAlertMode();
+	// onCamp() also resets MinWorldSpeedMult, which resetSpeedToNormal() doesn't
+	if (::World.Assets.isCamping())
+		::World.State.onCamp();
 	::World.State.resetSpeedToNormal();
 	::World.State.setPause(true);
 }
@@ -509,6 +512,44 @@ local function readTopbarPauseUIExpr()
 
 	::World.State.setPause(false);
 	::BBTest.assertNear(::Const.World.SpeedSettings.FastMult, ::World.getSpeedMult(), 0.01, "unpausing resumes at FastMult");
+
+	cleanupWorldTest();
+}, { Phase = ::BBTest.Phase.World });
+
+::BBTest.add("lookout_slow_motion_message_restored_on_auto_pause", function() {
+	cleanupWorldTest();
+	::World.State.getWorldScreen().show();
+	::World.State.setFastTime();
+	::BBTest.assert(!::World.State.isPaused(), "game running at Fast speed");
+
+	::World.State.RF_triggerLookoutSlowMotion(1.0);
+	yield ::BBTest.evalJS(readTopbarPauseUIExpr());
+	::BBTest.assertEq("ENEMY APPROACHING", ::BBTest.LastJSResult.header, "slow motion message shown");
+	::BBTest.assert(::BBTest.LastJSResult.visible, "slow motion message visible");
+	::BBTest.assert(::World.State.RF_isLookoutSlowMotionActive(), "slow motion still active before the auto-pause");
+
+	// Opening any screen auto-pauses the game
+	::World.State.setAutoPause(true);
+	::BBTest.assert(!::World.State.RF_isLookoutSlowMotionActive(), "auto-pause cancels slow motion");
+	::BBTest.assertNear(::Const.World.SpeedSettings.FastMult, ::World.State.getLastWorldSpeedMult(), 0.01, "auto-pause during slow motion preserves FastMult");
+	yield ::BBTest.evalJS(readTopbarPauseUIExpr());
+	::BBTest.assert(!::BBTest.LastJSResult.visible, "auto-pause hides the slow motion header");
+	::BBTest.assert(!::BBTest.LastJSResult.subVisible, "auto-pause hides the slow motion subheader");
+
+	::World.State.setAutoPause(false);
+	::BBTest.assertNear(::Const.World.SpeedSettings.FastMult, ::World.getSpeedMult(), 0.01, "Fast speed restored after the auto-pause");
+	yield ::BBTest.evalJS(readTopbarPauseUIExpr());
+	::BBTest.assert(!::BBTest.LastJSResult.visible, "message stays hidden after the auto-pause");
+
+	// While camping the vanilla ENCAMPED message must come back
+	::World.State.onCamp();
+	::BBTest.assert(::World.Assets.isCamping(), "company is camping");
+	::World.State.RF_triggerLookoutSlowMotion(1.0);
+	::World.State.setAutoPause(true);
+	yield ::BBTest.evalJS(readTopbarPauseUIExpr());
+	::BBTest.assert(::BBTest.LastJSResult.visible, "message visible while camping");
+	::BBTest.assertEq("ENCAMPED", ::BBTest.LastJSResult.header, "auto-pause restores the ENCAMPED message");
+	::World.State.setAutoPause(false);
 
 	cleanupWorldTest();
 }, { Phase = ::BBTest.Phase.World });
