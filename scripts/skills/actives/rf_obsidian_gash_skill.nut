@@ -1,11 +1,5 @@
 this.rf_obsidian_gash_skill <- ::inherit("scripts/skills/actives/gash_skill", {
-	m = {
-		SoundsA = [
-			"sounds/combat/cleave_hit_hitpoints_01.wav",
-			"sounds/combat/cleave_hit_hitpoints_02.wav",
-			"sounds/combat/cleave_hit_hitpoints_03.wav"
-		]
-	},
+	m = {},
 	function create()
 	{
 		this.gash_skill.create();
