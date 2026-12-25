@@ -28,6 +28,20 @@ this.rf_cleaving_split_skill <- ::inherit("scripts/skills/actives/split", {
 		this.m.AIBehaviorID = ::Const.AI.Behavior.ID.Split;
 	}
 
+	function addResources()
+	{
+		this.split.addResources();
+		foreach (r in this.m.SoundsA)
+		{
+			::Tactical.addResource(r);
+		}
+
+		foreach (r in this.m.SoundsB)
+		{
+			::Tactical.addResource(r);
+		}
+	}
+
 	function getTooltip()
 	{
 		local ret = this.getDefaultTooltip();

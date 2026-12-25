@@ -88,6 +88,7 @@ this.rf_gouge_skill <- ::inherit("scripts/skills/skill", {
 
 	function addResources()
 	{
+		this.skill.addResources();
 		foreach (r in this.m.SoundsA)
 		{
 			::Tactical.addResource(r);
