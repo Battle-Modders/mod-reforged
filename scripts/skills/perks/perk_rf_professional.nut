@@ -73,6 +73,10 @@ this.perk_rf_professional <- ::inherit("scripts/skills/skill", {
 	function onRemoved()
 	{
 		local actor = this.getContainer().getActor();
+		// onAdded() sets the flag only if one of the weapon perk groups was rolled
+		if (!actor.getFlags().has("RF_ProfessionalPerkGroupID"))
+			return;
+
 		local chosenPerkGroupID = actor.getFlags().get("RF_ProfessionalPerkGroupID");
 		actor.getFlags().remove("RF_ProfessionalPerkGroupID");
 
