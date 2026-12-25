@@ -1,3 +1,4 @@
+// TODO: Remove during next save incompatible build.
 this.rf_poleaxe <- ::inherit("scripts/items/weapons/weapon", {
 	m = {},
 	function create()

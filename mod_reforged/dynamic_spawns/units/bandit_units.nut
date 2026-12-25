@@ -26,6 +26,12 @@ local units = [
 		StartingResourceMin = 150
 	},
 	{
+		ID = "Unit.RF.BanditMarauder",
+		Troop = "BanditMarauder",
+		Figure = "figure_rf_bandit_marauder",
+		StartingResourceMin = 225
+	},
+	{
 		ID = "Unit.RF.BanditLeader",
 		Troop = "BanditLeader",
 		Figure = "figure_bandit_04" // Vanilla bandit leader figure
@@ -76,12 +82,6 @@ local units = [
 		ID = "Unit.RF.RF_BanditSharpshooter",
 		Troop = "RF_BanditSharpshooter",
 		Figure = "figure_rf_bandit_sharpshooter",
-		StartingResourceMin = 225
-	},
-	{
-		ID = "Unit.RF.RF_BanditMarauder",
-		Troop = "RF_BanditMarauder",
-		Figure = "figure_rf_bandit_marauder",
 		StartingResourceMin = 225
 	},
 	{

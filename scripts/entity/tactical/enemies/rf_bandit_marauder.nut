@@ -1,3 +1,4 @@
+// TODO: Remove during next save incompatible build.
 this.rf_bandit_marauder <- ::inherit("scripts/entity/tactical/human", {
 	m = {},
 	function create()
@@ -61,6 +62,7 @@ this.rf_bandit_marauder <- ::inherit("scripts/entity/tactical/human", {
 			if (this.m.Items.hasEmptySlot(::Const.ItemSlot.Offhand))
 			{
 				weapons.addArray([
+					[1, "scripts/items/weapons/exesword"],
 					[1, "scripts/items/weapons/longaxe"],
 					[1, "scripts/items/weapons/polehammer"],
 					[1, "scripts/items/weapons/rf_two_handed_falchion"]
@@ -170,7 +172,11 @@ this.rf_bandit_marauder <- ::inherit("scripts/entity/tactical/human", {
 			}
 			else
 			{
-				this.m.Skills.add(::new("scripts/skills/perks/perk_mastery_polearm"));
+				// The Executioner's Sword also ends up here but has a range of 1, so Polearm Mastery is not meant for it
+				if (mainhandItem.getRangeMax() == 2)
+				{
+					this.m.Skills.add(::new("scripts/skills/perks/perk_mastery_polearm"));
+				}
 				this.m.Skills.add(::new("scripts/skills/perks/perk_rf_formidable_approach"));
 			}
 		}

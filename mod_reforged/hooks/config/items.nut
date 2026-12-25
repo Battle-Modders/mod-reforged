@@ -8,7 +8,6 @@ local namedMeleeWeapons = [
 	"weapons/named/named_rf_halberd",
 	"weapons/named/named_rf_kriegsmesser",
 	"weapons/named/named_rf_longsword",
-	"weapons/named/named_rf_poleaxe",
 	"weapons/named/named_rf_voulge"
 ];
 

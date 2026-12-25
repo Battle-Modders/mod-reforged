@@ -1,3 +1,4 @@
+// TODO: Remove during next save incompatible build.
 this.rf_man_at_arms <- ::inherit("scripts/entity/tactical/human" {
 	m = {
 		SurcoatChance = 100		// Chance for this character to spawn with a cosmetic tabard of its faction
@@ -48,6 +49,7 @@ this.rf_man_at_arms <- ::inherit("scripts/entity/tactical/human" {
 				[1, "scripts/items/weapons/greataxe"],
 				[1, "scripts/items/weapons/rf_kriegsmesser"],
 				[1, "scripts/items/weapons/longsword"],
+				[1, "scripts/items/weapons/poleaxe"],
 				[1, "scripts/items/weapons/rf_swordstaff"],
 				[1, "scripts/items/weapons/two_handed_flanged_mace"],
 				[1, "scripts/items/weapons/two_handed_flail"]
@@ -146,7 +148,7 @@ this.rf_man_at_arms <- ::inherit("scripts/entity/tactical/human" {
 				[1, "scripts/items/weapons/named/named_greataxe"],
 				[1, "scripts/items/weapons/named/named_rf_kriegsmesser"],
 				[1, "scripts/items/weapons/named/named_rf_longsword"],
-				[1, "scripts/items/weapons/named/named_rf_poleaxe"],
+				[1, "scripts/items/weapons/named/named_poleaxe"],
 				[1, "scripts/items/weapons/named/named_rf_swordstaff"],
 				[1, "scripts/items/weapons/named/named_two_handed_mace"],
 				[1, "scripts/items/weapons/named/named_two_handed_flail"]
