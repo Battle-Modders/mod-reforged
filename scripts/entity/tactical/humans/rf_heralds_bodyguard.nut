@@ -178,7 +178,7 @@ this.rf_heralds_bodyguard <- ::inherit("scripts/entity/tactical/human" {
 				this.m.Skills.add(::new("scripts/skills/perks/perk_rf_pattern_recognition"));
 				this.m.Skills.add(::new("scripts/skills/perks/perk_rf_swordmaster_grappler"));
 			}
-			else if (weapon.isWeaponType(::Const.Items.WeaponType.Axe))
+			else if (weapon.isWeaponType(::Const.Items.WeaponType.Polearm))
 			{
 				this.m.Skills.add(::new("scripts/skills/perks/perk_rf_calculated_strikes"));
 				this.m.Skills.add(::new("scripts/skills/perks/perk_rf_formidable_approach"));
