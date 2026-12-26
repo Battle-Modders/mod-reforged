@@ -47,6 +47,47 @@ Describe 'ConvertFrom-AiResponse' {
 	}
 }
 
+Describe 'Invoke-Ai' {
+	BeforeAll {
+		Mock -ModuleName release-notes Start-Sleep { $global:TestWaits += $Seconds }
+		Mock -ModuleName release-notes Invoke-RestMethod {
+			$model = $Uri -replace '.*/models/' -replace ':.*'
+			$global:TestCalls += $model
+			$status = $global:TestErrors[$model] | Select-Object -Index (@($global:TestCalls -eq $model).Count - 1)
+			if ($status) {
+				$response = [Net.Http.HttpResponseMessage]::new([Net.HttpStatusCode]$status)
+				throw [Microsoft.PowerShell.Commands.HttpResponseException]::new("Error $status", $response)
+			}
+			return @{ candidates = @(@{ content = @{ parts = @(@{ text = '[{"id": "c1", "text": "Text"}]' }) } }) }
+		}
+		function Invoke-Test($Errors) {
+			$global:TestCalls = @()
+			$global:TestWaits = @()
+			$global:TestErrors = $Errors
+			return Invoke-Ai -Items @{ id = 'c1' } -ApiKey key -Models a, b -WarningAction SilentlyContinue
+		}
+	}
+	AfterAll { Remove-Variable TestCalls, TestWaits, TestErrors -Scope Global }
+
+	It 'asks the same model again after a temporary error' {
+		(Invoke-Test @{ a = 503, 500 }).c1.text | Should -Be 'Text'
+		$TestCalls | Should -Be a, a, a
+		$TestWaits | Should -Be 5, 15
+	}
+	It 'asks the next model after three temporary errors' {
+		(Invoke-Test @{ a = 503, 503, 503 }).c1.text | Should -Be 'Text'
+		$TestCalls | Should -Be a, a, a, b
+	}
+	It 'asks the next model right away after the error <_>' -ForEach 404, 429 {
+		(Invoke-Test @{ a = @($_) }).c1.text | Should -Be 'Text'
+		$TestCalls | Should -Be a, b
+		$TestWaits | Should -BeNullOrEmpty
+	}
+	It 'returns nothing if all models fail' {
+		Invoke-Test @{ a = @(404); b = @(400) } | Should -BeNullOrEmpty
+	}
+}
+
 Describe 'New-Notes' {
 	It 'asks the AI in batches and falls back to the title' {
 		$global:TestBatches = @()
