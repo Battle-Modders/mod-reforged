@@ -1,3 +1,5 @@
+# Runs when a core release is published. If the assets it needs are still a draft, that draft is published first.
+# After a failure it can be started again by hand: only versions that are missing on Nexus are uploaded.
 name: Upload Latest Release to NexusMods
 
 on:
@@ -21,25 +23,58 @@ jobs:
     permissions:
       contents: read
     steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          sparse-checkout: .github
+          persist-credentials: false
+
+      - name: Generate Token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.REFORGED_RELEASE_APP_ID }}
+          private-key: ${{ secrets.REFORGED_RELEASE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: mod_reforged_assets
+
+      # Players can already download core at this point, so this comes before everything else
+      - name: Publish Required Assets
+        id: assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSETS_TOKEN: ${{ steps.app-token.outputs.token }}
+          TAG: ${{ github.event.release.tag_name }} # empty when started by hand, which means the latest release
+          DRY_RUN: ${{ inputs.is_dry_run }}
+        run: |
+          Import-Module ./.github/scripts/release-tools.psm1
+          $repo = $env:GITHUB_REPOSITORY
+          $coreTag = $env:TAG ? $env:TAG : (Invoke-GitHubApi GET "repos/$repo/releases/latest").tag_name
+          $assetsTag = Publish-RequiredAssets -Repo $repo -CoreTag $coreTag -AssetsRepo "$env:GITHUB_REPOSITORY_OWNER/mod_reforged_assets" `
+            -AssetsToken $env:ASSETS_TOKEN -DryRun:($env:DRY_RUN -eq 'true')
+          "core_tag=$coreTag", "assets_tag=$assetsTag" | Add-Content $env:GITHUB_OUTPUT
+
       - name: Fetch and Compare Versions
         id: info
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.event.release.tag_name }} # empty when started by hand, which means the latest release
+          CORE_TAG: ${{ steps.assets.outputs.core_tag }}
+          ASSETS_TAG: ${{ steps.assets.outputs.assets_tag }}
           NEXUS_API_KEY: ${{ secrets.NEXUSMODS_API_KEY_BATTLEMODDERS }}
           CORE_FILE_GID: ${{ secrets.NEXUSMODS_FILE_GROUPID_CORE }}
           ASSETS_FILE_GID: ${{ secrets.NEXUSMODS_FILE_GROUPID_ASSETS }}
         run: |
           # 1. Fetch GitHub Core Release Info (This repo)
-          CORE_INFO=$(gh release view ${TAG:+"$TAG"} --repo ${{ github.repository }} --json tagName,body,url,assets)
+          CORE_INFO=$(gh release view "$CORE_TAG" --repo ${{ github.repository }} --json tagName,body,url,assets)
           GH_CORE_VER=$(echo "$CORE_INFO" | jq -r .tagName)
           GH_CORE_BODY=$(echo "$CORE_INFO" | jq -r .body)
           GH_CORE_REL_URL=$(echo "$CORE_INFO" | jq -r .url)
           GH_CORE_ZIP_URL=$(echo "$CORE_INFO" | jq -r 'first(.assets[] | select(.name | test("mod_reforged_core.*\\.zip$"))).url')
 
-          # 2. Fetch Latest GitHub Assets Release Info (External Repo)
-          ASSETS_INFO=$(gh release view --repo ${{ github.repository_owner }}/mod_reforged_assets --json tagName,assets)
+          # 2. Fetch GitHub Assets Release Info (External Repo)
+          ASSETS_INFO=$(gh release view "$ASSETS_TAG" --repo ${{ github.repository_owner }}/mod_reforged_assets --json tagName,assets)
           GH_ASSETS_VER=$(echo "$ASSETS_INFO" | jq -r .tagName)
           GH_ASSETS_ZIP_URL=$(echo "$ASSETS_INFO" | jq -r 'first(.assets[] | select(.name | test("mod_reforged_assets.*\\.zip$"))).url')
 
@@ -212,60 +247,8 @@ jobs:
           RELEASE_NOTES: ${{ steps.info.outputs.gh_core_body }}
           RELEASE_URL: ${{ steps.info.outputs.gh_core_release_url }}
         run: |
-          $coreChanged = $env:CORE_CHANGED -eq 'true'
-          $assetsChanged = $env:ASSETS_CHANGED -eq 'true'
-
-          # Labels
-          $coreLabel = if ($coreChanged) { "Core (New)" } else { "Core (Unchanged)" }
-          $assetsLabel = if ($assetsChanged) { "Assets (New)" } else { "Assets (Unchanged)" }
-
-          $downloadLinks = @()
-          if ($env:CORE_URL) {
-            $downloadLinks += "- 🔗 **[$coreLabel]($($env:CORE_URL))**"
-          }
-          if ($env:ASSETS_URL) {
-            $downloadLinks += "- 🔗 **[$assetsLabel]($($env:ASSETS_URL))**"
-          }
-          $downloadLinks += "- 🔗 **[NexusMods](https://www.nexusmods.com/battlebrothers/mods/765?tab=files)**"
-
-          $downloadsStr = $downloadLinks -join "`n"
-          $description = "A new Reforged version has been released!`n"
-          if ($downloadLinks.Count -gt 0) {
-              $description += "### Downloads (GitHub)`n$downloadsStr`n"
-          }
-
-          if ($env:RELEASE_NOTES) {
-              $notes = $env:RELEASE_NOTES
-
-              # Remove PR numbers like (#54) and commit SHAs like [34f3423]
-              $notes = $notes -replace '\s*\(\#\d+\)', ''
-              $notes = $notes -replace '\s*\[[a-f0-9]+\]', ''
-
-              $max = 3500
-              if ($notes.Length -gt $max) {
-                $cut = $notes.LastIndexOf("`n", $max)
-                if ($cut -lt 0) { $cut = $max }
-                $notes = $notes.Substring(0, $cut) + "`n... [Read More]($($env:RELEASE_URL))"
-              }
-              $description += "`n---`n$notes`n---"
-          }
-
-          $embed = @{
-              title = "Release $($env:CORE_VER)"
-              url = $env:RELEASE_URL
-              description = $description
-              color = 16776960 # Pure yellow color
-              fields = @(
-                @{ name = "Core Version";   value = "``$env:CORE_VER``";   inline = $true },
-                @{ name = "Assets Version"; value = "``$env:ASSETS_VER``"; inline = $true }
-              )
-              footer = @{ text = "Reforged Release Notification System" }
-          }
-
-          $body = @{
-            content = "<@&1503510173606608896>"
-            embeds = @($embed)
-          }
-
-          $payload = $body | ConvertTo-Json -Depth 10
-          Invoke-RestMethod -Uri $env:DISCORD_WEBHOOK -Method Post -Body $payload -ContentType "application/json"
+          Import-Module ./.github/scripts/release-tools.psm1, ./.github/scripts/release-notes.psm1
+          $message = New-ReleaseMessage -Url $env:RELEASE_URL -Notes $env:RELEASE_NOTES `
+            -CoreVersion $env:CORE_VER -CoreUrl $env:CORE_URL -CoreIsNew ($env:CORE_CHANGED -eq 'true') `
+            -AssetsVersion $env:ASSETS_VER -AssetsUrl $env:ASSETS_URL -AssetsAreNew ($env:ASSETS_CHANGED -eq 'true')
+          Send-DiscordMessage $env:DISCORD_WEBHOOK $message
