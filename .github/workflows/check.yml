@@ -1,4 +1,4 @@
-# Builds the mod for PRs and pushes to development. BBBuilder fails on Squirrel syntax errors and broken brushes.
+# Checks and builds the mod for PRs and pushes to development. BBBuilder fails on Squirrel syntax errors and broken brushes.
 # The zips can be downloaded from the run's page for 7 days.
 name: Check
 
@@ -29,6 +29,28 @@ jobs:
       - name: Run Pester
         shell: pwsh
         run: Invoke-Pester .github/scripts -CI -Output Detailed
+
+  check-workflows:
+    name: Check Workflows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+
+      - name: Run actionlint
+        env:
+          VERSION: 1.7.12
+          SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+          SHELLCHECK_OPTS: --severity=warning # actionlint runs shellcheck on the bash steps; leave out its style hints
+        run: |
+          file="$RUNNER_TEMP/actionlint.tar.gz"
+          curl -fsSL --retry 3 -o "$file" "https://github.com/rhysd/actionlint/releases/download/v$VERSION/actionlint_${VERSION}_linux_amd64.tar.gz"
+          echo "$SHA256  $file" | sha256sum --check
+          tar -xzf "$file" -C "$RUNNER_TEMP" actionlint
+          # This version doesn't know the new input client-id of create-github-app-token yet
+          "$RUNNER_TEMP/actionlint" -color -ignore '"client-id" is not defined in action' -ignore '"app-id" which is required by action'
 
   build:
     name: Build

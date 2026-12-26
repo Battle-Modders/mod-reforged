@@ -100,8 +100,9 @@ jobs:
           # Semantic comparison: returns 0 (true) if $2 is newer than $1
           is_newer() {
             # Strip 'v' and extract only the major.minor.patch part (x.x.x)
-            local v1=$(echo "${1#v}" | grep -oE '^[0-9]+\.[0-9]+\.[0-9]+' || echo "")
-            local v2=$(echo "${2#v}" | grep -oE '^[0-9]+\.[0-9]+\.[0-9]+' || echo "")
+            local v1 v2
+            v1=$(echo "${1#v}" | grep -oE '^[0-9]+\.[0-9]+\.[0-9]+' || echo "")
+            v2=$(echo "${2#v}" | grep -oE '^[0-9]+\.[0-9]+\.[0-9]+' || echo "")
 
             if [ "$v1" = "$v2" ]; then return 1; fi # Versions are identical
 
