@@ -21,8 +21,15 @@ this.reforged_js_connection <- ::inherit("scripts/mods/msu/js_connection", {
 		if (equippedItem == null)
 			return null;
 
+		// Query it like a nested item tooltip instead of calling getTooltip directly, so that it passes through
+		// tooltip_events, where other mods adjust tooltips (e.g. Rosetta translates them)
+		local tooltip = ::TooltipEvents.onQueryMSUTooltipData({
+			modId = ::MSU.ID,
+			elementId = format("Item+%s,itemId:%s,itemOwner:entity,entityId:%i", equippedItem.ClassName, equippedItem.getInstanceID(), _data.entityId)
+		});
+
 		return {
-			Tooltip = equippedItem.getTooltip(),
+			Tooltip = tooltip,
 			// Query parameters of the companion window: nested links in it use them to find the equipped item (see Companions.mergeParams)
 			TooltipParams = {
 				contentType = "ui-item",
