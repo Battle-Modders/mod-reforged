@@ -31,6 +31,13 @@ foreach (key, value in ::Const.EntityType)
 				}
 			}
 
+			local newDefaultFaction = {};
+			foreach (k, v in this.DefaultFaction)
+			{
+				newDefaultFaction[k >= _atID ? k + 1 : k] <- v;
+			}
+			this.DefaultFaction = newDefaultFaction;
+
 			highestID++;
 		}
 		else
