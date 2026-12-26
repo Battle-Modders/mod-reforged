@@ -100,6 +100,10 @@ this.rf_barrow_chant_debuff_effect <- ::inherit("scripts/skills/skill", {
 
 	function getDamageMult()
 	{
-		return ::Math.maxf(0.0, 1.0 + this.m.DamageMultPerMoraleStateAdd * (::Const.MoraleState.Confident - this.getContainer().getActor().getMoraleState()));
+		local moraleState = this.getContainer().getActor().getMoraleState();
+		if (moraleState == ::Const.MoraleState.Ignore)
+			return 1.0;
+
+		return ::Math.maxf(0.0, 1.0 + this.m.DamageMultPerMoraleStateAdd * (::Const.MoraleState.Confident - moraleState));
 	}
 });
