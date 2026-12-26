@@ -96,7 +96,7 @@ this.ai_rf_cover_ally <- ::inherit("scripts/ai/tactical/behavior", {
 			return ::Const.AI.Behavior.Score.Zero;
 		}
 
-		return ::Const.AI.Behavior.Score.RF_CoverAlly * potentialTargets[0].Score;
+		return ::Const.AI.Behavior.Score.RF_CoverAlly * potentialTargets[0].Score * score;
 	}
 
 	function getAllyScore( _entity )
@@ -124,7 +124,7 @@ this.ai_rf_cover_ally <- ::inherit("scripts/ai/tactical/behavior", {
 		{
 			foreach (skill in _entity.getSkills().getAllSkillsOfType(::Const.SkillType.Active))
 			{
-				if (!skill.isRanged() && skill.getMaxRange() == 1)
+				if (skill.isAttack() && !skill.isRanged() && skill.getMaxRange() == 1)
 				{
 					return ret;
 				}
@@ -135,7 +135,7 @@ this.ai_rf_cover_ally <- ::inherit("scripts/ai/tactical/behavior", {
 				if (myTile.hasNextTile(i))
 				{
 					local nextTile = myTile.getNextTile(i);
-					if (nextTile.IsEmpty && nextTile.getZoneOfControlCountOtherThan(_entity.getAlliedFactions()) == 0)
+					if (nextTile.IsEmpty && ::Math.abs(nextTile.Level - myTile.Level) <= 1 && nextTile.getZoneOfControlCountOtherThan(_entity.getAlliedFactions()) == 0)
 					{
 						ret.Score = 100;
 						ret.Ally = _entity;
@@ -193,11 +193,63 @@ this.ai_rf_cover_ally <- ::inherit("scripts/ai/tactical/behavior", {
 			local isTargetFleeing = target.getMoraleState() == ::Const.MoraleState.Fleeing;
 			local engagementsDeclared = (target.getAIAgent().getEngagementsDeclared(_entity) + target.getTile().getZoneOfControlCount(_entity.getFaction()) * 2) * ::Const.AI.Behavior.EngageAlreadyEngagedPenaltyMult * entityAgent.getProperties().EngageTargetAlreadyBeingEngagedMult;
 			local letOthersGoScore = 0.0;
-			local isSkillUsable = false;
 			local lockDownValue = 1.0;
-			local tile = null;
 
 			local targetValue = entityAgent.getProperties().IgnoreTargetValueOnEngage ? 0.5 : this.queryTargetValue(_entity, target);
+
+			if (targetTile.getZoneOfControlCount(_entity.getFaction()) == 0 && !isTargetArmedWithRangedWeapon && !isTargetFleeing && engagementsDeclared == 0)
+			{
+				foreach( ally in knownAllies )
+				{
+					if (ally.getCurrentProperties().TargetAttractionMult <= 1.0 && !this.isRangedUnit(ally))
+					{
+						continue;
+					}
+
+					local d = this.queryActorTurnsNearTarget(target, ally.getTile(), target);
+
+					if (d.Turns <= 1.0)
+					{
+						lockDownValue = lockDownValue * (::Const.AI.Behavior.EngageMeleeProtectPriorityTargetMult * entityAgent.getProperties().EngageLockDownTargetMult);
+					}
+				}
+			}
+
+			if (entityAgent.getProperties().IgnoreTargetValueOnEngage)
+			{
+				letOthersGoScore = letOthersGoScore + ::Math.abs(myTile.SquareCoords.Y - targetTile.SquareCoords.Y) * 20.0;
+				local myDistanceToTarget = myTile.getDistanceTo(targetTile);
+
+				foreach( ally in knownAllies )
+				{
+					if (ally.getMoraleState() == ::Const.MoraleState.Fleeing || ally.getCurrentProperties().RangedSkill > ally.getCurrentProperties().MeleeSkill || ally.getTile().hasZoneOfControlOtherThan(ally.getAlliedFactions()))
+					{
+						continue;
+					}
+
+					if (ally.getTile().getDistanceTo(targetTile) < myDistanceToTarget)
+					{
+						letOthersGoScore = letOthersGoScore + 2.0;
+					}
+				}
+			}
+			else
+			{
+				local myDistanceToTarget = myTile.getDistanceTo(targetTile);
+
+				foreach( ally in knownAllies )
+				{
+					if (ally.getMoraleState() == ::Const.MoraleState.Fleeing || ally.getCurrentProperties().RangedSkill > ally.getCurrentProperties().MeleeSkill || ally.getTile().hasZoneOfControlOtherThan(ally.getAlliedFactions()))
+					{
+						continue;
+					}
+
+					if (ally.getTile().getDistanceTo(targetTile) < myDistanceToTarget)
+					{
+						letOthersGoScore = letOthersGoScore + 0.5;
+					}
+				}
+			}
 
 			local potentialTiles = [];
 
@@ -211,7 +263,7 @@ this.ai_rf_cover_ally <- ::inherit("scripts/ai/tactical/behavior", {
 				{
 					local nextTile = targetTile.getNextTile(i);
 
-					if (!nextTile.IsEmpty)
+					if (!nextTile.IsEmpty || ::Math.abs(nextTile.Level - myTile.Level) > 1)
 					{
 						continue;
 					}
@@ -238,70 +290,11 @@ this.ai_rf_cover_ally <- ::inherit("scripts/ai/tactical/behavior", {
 
 			foreach (tile in potentialTiles)
 			{
-				if (!tile.isSameTileAs(myTile))
-				{
-					isSkillUsable = true;
-				}
+				local isSkillUsable = !tile.isSameTileAs(myTile);
 
 				if (attackSkill == null || !attackSkill.onVerifyTarget(tile, targetTile) || !attackSkill.isInRange(targetTile, tile))
 				{
 					continue;
-				}
-
-				if (targetTile.getZoneOfControlCount(_entity.getFaction()) == 0 && !isTargetArmedWithRangedWeapon && !isTargetFleeing && engagementsDeclared == 0)
-				{
-					foreach( ally in knownAllies )
-					{
-						if (ally.getCurrentProperties().TargetAttractionMult <= 1.0 && !this.isRangedUnit(ally))
-						{
-							continue;
-						}
-
-						local d = this.queryActorTurnsNearTarget(target, ally.getTile(), target);
-
-						if (d.Turns <= 1.0)
-						{
-							lockDownValue = lockDownValue * (::Const.AI.Behavior.EngageMeleeProtectPriorityTargetMult * entityAgent.getProperties().EngageLockDownTargetMult);
-						}
-					}
-				}
-
-				if (entityAgent.getProperties().IgnoreTargetValueOnEngage)
-				{
-					letOthersGoScore = letOthersGoScore + ::Math.abs(myTile.SquareCoords.Y - targetTile.SquareCoords.Y) * 20.0;
-					local myDistanceToTarget = myTile.getDistanceTo(targetTile);
-					local targets = this.getAgent().getKnownAllies();
-
-					foreach( ally in targets )
-					{
-						if (ally.getMoraleState() == ::Const.MoraleState.Fleeing || ally.getCurrentProperties().RangedSkill > ally.getCurrentProperties().MeleeSkill || ally.getTile().hasZoneOfControlOtherThan(ally.getAlliedFactions()))
-						{
-							continue;
-						}
-
-						if (ally.getTile().getDistanceTo(targetTile) < myDistanceToTarget)
-						{
-							letOthersGoScore = letOthersGoScore + 2.0;
-						}
-					}
-				}
-				else
-				{
-					local myDistanceToTarget = myTile.getDistanceTo(targetTile);
-					local targets = this.getAgent().getKnownAllies();
-
-					foreach( ally in targets )
-					{
-						if (ally.getMoraleState() == ::Const.MoraleState.Fleeing || ally.getCurrentProperties().RangedSkill > ally.getCurrentProperties().MeleeSkill || ally.getTile().hasZoneOfControlOtherThan(ally.getAlliedFactions()))
-						{
-							continue;
-						}
-
-						if (ally.getTile().getDistanceTo(targetTile) < myDistanceToTarget)
-						{
-							letOthersGoScore = letOthersGoScore + 0.5;
-						}
-					}
 				}
 
 				local levelDifference = tile.Level - targetTile.Level;
@@ -494,7 +487,7 @@ this.ai_rf_cover_ally <- ::inherit("scripts/ai/tactical/behavior", {
 				score = 1.0 + this.queryTargetValue(_entity, actorTargeted);
 			}
 
-			score = score * bestScoreMult * entityAgent.getProperties().BehaviorMult[this.m.ID] * ::Math.minf(2.0, 1.0 / entityAgent.getProperties().OverallDefensivenessMult);
+			score = score * bestScoreMult * ::Math.minf(2.0, 1.0 / entityAgent.getProperties().OverallDefensivenessMult);
 
 			if (_entity.isArmedWithTwoHandedWeapon() || _entity.getSkills().hasSkill("perk.duelist"))
 			{
