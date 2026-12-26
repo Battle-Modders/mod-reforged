@@ -90,7 +90,7 @@
 				[1, "scripts/items/weapons/javelin"],
 				[1, "scripts/items/weapons/throwing_spear"]
 			]);
-			this.m.Items.equip(::new(bag.roll()));
+			this.m.Items.addToBag(::new(bag.roll()));
 		}
 
 		if (this.m.Items.hasEmptySlot(::Const.ItemSlot.Body))
