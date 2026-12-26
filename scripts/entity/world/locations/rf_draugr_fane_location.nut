@@ -54,9 +54,9 @@ this.rf_draugr_fane_location <- ::inherit("scripts/entity/world/location", {
 	// then adds a random one to it.
 	function __guaranteeNamedItem()
 	{
-		foreach (item in this.m.Loot)
+		foreach (item in this.m.Loot.getItems())
 		{
-			if (::isKindOf(item, "item") && item.isItemType(::Const.Items.ItemType.Named))
+			if (item != null && ::isKindOf(item, "item") && item.isItemType(::Const.Items.ItemType.Named))
 			{
 				return;
 			}
