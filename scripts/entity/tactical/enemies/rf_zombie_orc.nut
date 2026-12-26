@@ -529,7 +529,7 @@ this.rf_zombie_orc <- ::inherit("scripts/entity/tactical/actor", {
 	{
 		this.actor.onInit();
 		local b = this.m.BaseProperties;
-		b.SurroundedBonus = 10;
+		// b.SurroundedBonus = 10; // We add perk_backstabber instead.
 		b.IsAffectedByNight = false;
 		b.IsAffectedByInjuries = false;
 		b.IsImmuneToBleeding = true;

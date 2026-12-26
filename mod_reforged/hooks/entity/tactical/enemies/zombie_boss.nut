@@ -4,7 +4,7 @@
 		this.actor.onInit();
 		local b = this.m.BaseProperties;
 		b.setValues(::Const.Tactical.Actor.ZombieBoss);
-		b.SurroundedBonus = 10;
+		// b.SurroundedBonus = 10; Replaced by perk_backstabber
 		b.IsAffectedByNight = false;
 		b.IsAffectedByInjuries = false;
 		b.IsImmuneToBleeding = true;
@@ -29,6 +29,6 @@
 
 		// Reforged
 		b.Reach = ::Reforged.Reach.Default.Human;
-		this.m.Skills.update();
+		this.m.Skills.add(::new("scripts/skills/perks/perk_backstabber"));
 	}
 });
