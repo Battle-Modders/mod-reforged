@@ -13,11 +13,11 @@ local parties = [
 					}
 				},
 				{ BaseID = "UnitBlock.RF.ZombieOrcBerserker", RatioMin = 0.00, RatioMax = 0.45,
-					function getExclusionChance() {return this.getParty().getStartingResources() < 225 ? 0.7 : 0.5; },
+					function getExclusionChance() {return this.getParty().getStartingResources() < 225 ? 70 : 50; },
 					function getSpawnWeight() { return base.getSpawnWeight() * 0.5 }
 				},
 				{ BaseID = "UnitBlock.RF.ZombieOrcWarrior", RatioMin = 0.00, RatioMax = 0.80,
-					function getExclusionChance() {return this.getParty().getStartingResources() < 225 ? 0.6 : 0.3; },
+					function getExclusionChance() {return this.getParty().getStartingResources() < 225 ? 60 : 30; },
 					function getSpawnWeight() { return base.getSpawnWeight() *  2.0 }
 				},
 				{ BaseID = "UnitBlock.RF.ZombieOrcWarlord", RatioMin = 0.00, HardMax = 1,

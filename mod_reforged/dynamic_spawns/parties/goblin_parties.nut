@@ -159,7 +159,7 @@ local parties = [
 				// Shaman more likely to spawn in party with boss
 				support.SpawnWeightMult = 3.5;
 
-				flank.ExclusionChance = ::Reforged.Math.lerpClamp(res, 400, 0.45, 500, 0);
+				flank.ExclusionChance = ::Reforged.Math.lerpClamp(res, 400, 45, 500, 0);
 				frontline.RatioMin = ::Reforged.Math.lerpClamp(res, 275, 0.5, 700, 0.4);
 				// Fewer Ranged at higher resources
 				ranged.RatioMin = ::Reforged.Math.lerpClamp(res, 275, 0.4, 700, 0.18);
@@ -235,7 +235,7 @@ local parties = [
 					{
 						flank.RatioMax = 0.3;
 						// Large chance to exclude Wolfriders when Skirmishers are present
-						flank.ExclusionChance = ::Reforged.Math.lerpClamp(res, 230, 1.0, 325, 0.7);
+						flank.ExclusionChance = ::Reforged.Math.lerpClamp(res, 230, 100, 325, 70);
 					}
 				}
 			}

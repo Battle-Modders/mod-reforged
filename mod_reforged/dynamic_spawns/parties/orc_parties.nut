@@ -21,7 +21,7 @@ local parties = [
 			if (res < 150)
 			{
 				// Berserkers are more likely to be excluded at lower resources
-				berserkers.ExclusionChance = 37.5 / res;
+				berserkers.ExclusionChance = 3750.0 / res;
 			}
 			else
 			{
@@ -183,7 +183,7 @@ local parties = [
 				warrior.HardMin = 2; // Have at least 2 warriors when Warlord is present
 			}
 			// Warlord is absent
-			else if (::Math.rand(1, 100) <= ::Reforged.Math.lerpClamp(res, 200, 0.6,300, 0))
+			else if (::Math.rand(1, 100) <= ::Reforged.Math.lerpClamp(res, 200, 60, 300, 0))
 			{
 				warrior.HardMax = 0;
 			}
