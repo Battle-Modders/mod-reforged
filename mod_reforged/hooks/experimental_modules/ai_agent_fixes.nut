@@ -246,6 +246,7 @@
 		this.m.NextBehaviorToEvaluate = -3;
 		this.m.IsEvaluating = true;
 		this.m.ActiveBehavior = null;
+		this.m.StrategyGenerator = null;
 
 		// Throw away all existing generator functions of threaded behaviors
 		// forcing them to start a fresh evaluation
