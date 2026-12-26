@@ -15,9 +15,8 @@ this.rf_vampire_lord_agent <- ::inherit("scripts/ai/tactical/agents/vampire_agen
 		local actor = this.getActor();
 		if (actor.getActionPoints() == actor.getActionPointsMax())
 		{
-			local myTile = this.getActor().getTile();
-			local swingGap = 0;
-			local swingCount = 0;
+			local myTile = actor.getTile();
+			local adjacentEnemies = array(6, false);
 			local canSplit = false;
 			for (local i = 0; i < 6; i++)
 			{
@@ -27,11 +26,7 @@ this.rf_vampire_lord_agent <- ::inherit("scripts/ai/tactical/agents/vampire_agen
 				local nextTile = myTile.getNextTile(i);
 				if (nextTile.IsOccupiedByActor && !nextTile.getEntity().isAlliedWith(actor))
 				{
-					if (swingGap <= 1)
-					{
-						swingGap = 0;
-						swingCount++;
-					}
+					adjacentEnemies[i] = true;
 					if (!canSplit && nextTile.hasNextTile(i))
 					{
 						local nextnextTile = nextTile.getNextTile(i);
@@ -41,13 +36,22 @@ this.rf_vampire_lord_agent <- ::inherit("scripts/ai/tactical/agents/vampire_agen
 						}
 					}
 				}
-				else
+			}
+
+			local canSwing = false;
+			if (!canSplit)
+			{
+				for (local i = 0; i < 6; i++)
 				{
-					swingGap++;
+					if (adjacentEnemies[i] && (adjacentEnemies[(i + 1) % 6] || adjacentEnemies[(i + 2) % 6]))
+					{
+						canSwing = true;
+						break;
+					}
 				}
 			}
 
-			if (canSplit || swingCount >= 2)
+			if (canSplit || canSwing)
 			{
 				this.m.Properties.BehaviorMult[::Const.AI.Behavior.ID.Darkflight] = 0.0;
 			}
