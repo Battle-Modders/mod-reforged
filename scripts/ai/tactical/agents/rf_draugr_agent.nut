@@ -13,7 +13,8 @@ this.rf_draugr_agent <- ::inherit("scripts/ai/tactical/agent", {
 		this.m.Properties.TargetPriorityFleeingMult = 1.0;
 		this.m.Properties.TargetPriorityHittingAlliesMult = 0.5;
 		this.m.Properties.TargetPriorityCounterSkillsMult = 1.0;
-		this.m.Properties.OverallDefensivenessMult = 0.0;
+		this.m.Properties.OverallDefensivenessMult = 0.25;
+		this.m.Properties.BehaviorMult[::Const.AI.Behavior.ID.Riposte] = 4.0;
 		this.m.Properties.OverallFormationMult = 0.5;
 		this.m.Properties.OverallMagnetismMult = 0.5;
 		this.m.Properties.EngageTargetMultipleOpponentsMult = 1.0;
