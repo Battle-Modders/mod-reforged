@@ -24,7 +24,7 @@ this.perk_rf_flaming_arrows <- ::inherit("scripts/skills/skill", {
 		{
 			foreach (s in weapon.m.SkillPtrs)
 			{
-				if (s.getID() == "actives.flaming_arrows")
+				if (s.getID() == "actives.rf_flaming_arrows")
 				{
 					weapon.removeSkill(s);
 					break;
