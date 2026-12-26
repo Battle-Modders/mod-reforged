@@ -3,5 +3,6 @@
 	{
 		__original();
 		this.m.FatigueCost = 20;
+		this.m.AIBehaviorID = ::Const.AI.Behavior.ID.Rotation;
 	}}.create;
 });
