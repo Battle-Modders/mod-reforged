@@ -8,7 +8,7 @@ this.rf_polearm_adjacency <- ::inherit("scripts/skills/skill", {
 		// Temporarily store the MeleeSkillModifier before execution of a skill
 		// so that skills which teleport you (e.g. Lunge) use the malus as calculated
 		// and shown in the hit factors when planning the skill execution.
-		__MeleeSkillModifier = 0
+		__MeleeSkillModifier = null
 	},
 	function create()
 	{
@@ -26,7 +26,10 @@ this.rf_polearm_adjacency <- ::inherit("scripts/skills/skill", {
 		this.skill.softReset();
 		foreach (k, _ in this.m)
 		{
-			this.resetField(k);
+			if (k != "__MeleeSkillModifier")
+			{
+				this.resetField(k);
+			}
 		}
 	}
 
@@ -71,12 +74,18 @@ this.rf_polearm_adjacency <- ::inherit("scripts/skills/skill", {
 
 	function onAnySkillUsed( _skill, _targetEntity, _properties )
 	{
-		_properties.MeleeSkill += this.m.__MeleeSkillModifier;
+		_properties.MeleeSkill += this.m.__MeleeSkillModifier != null ? this.m.__MeleeSkillModifier : this.getModifierForSkill(_skill);
 	}
 
 	function onAnySkillExecutedFully( _skill, _targetTile, _targetEntity, _forFree )
 	{
-		this.m.__MeleeSkillModifier = 0;
+		this.m.__MeleeSkillModifier = null;
+	}
+
+	function onCombatFinished()
+	{
+		this.skill.onCombatFinished();
+		this.m.__MeleeSkillModifier = null;
 	}
 
 	function getModifierForSkill( _skill )
