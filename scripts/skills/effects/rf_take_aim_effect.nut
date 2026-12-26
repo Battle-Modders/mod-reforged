@@ -75,9 +75,7 @@ this.rf_take_aim_effect <- ::inherit("scripts/skills/skill", {
 
 	function onBeforeAnySkillExecuted( _skill, _targetTile, _targetEntity, _forFree )
 	{
-		this.m.DiversionMaxLevelDifference = null;
-		
-		if (_skill.isAttack() && _skill.isRanged())
+		if (this.m.DiversionMaxLevelDifference == null && _skill.isAttack() && _skill.isRanged())
 		{
 			local weapon = this.getContainer().getActor().getMainhandItem();
 			if (weapon != null && weapon.isWeaponType(::Const.Items.WeaponType.Crossbow))
@@ -90,24 +88,37 @@ this.rf_take_aim_effect <- ::inherit("scripts/skills/skill", {
 
 	function onAnySkillExecutedFully( _skill, _targetTile, _targetEntity, _forFree )
 	{
-		if (this.m.DiversionMaxLevelDifference != null)
+		this.restoreDiversion();
+
+		if (_skill.isAttack() && _skill.isRanged())
 		{
-			::Const.Combat.DiversionMaxLevelDifference = this.m.DiversionMaxLevelDifference;
+			this.removeSelf();
 		}
 	}
 
-	function onTargetMissed( _skill, _targetEntity )
+	function onRemoved()
 	{
-		this.removeSelf();
+		this.restoreDiversion();
 	}
 
-	function onTargetHit( _skill, _targetEntity, _bodyPart, _damageInflictedHitpoints, _damageInflictedArmor )
+	// A shooter who dies during his own shot (e.g. from a Hex) never receives onAnySkillExecutedFully
+	function onDeath( _fatalityType )
 	{
-		this.removeSelf();
+		this.restoreDiversion();
 	}
 
 	function onTurnEnd()
 	{
 		this.removeSelf();
+	}
+
+	// Restores the global value that onBeforeAnySkillExecuted lowers. Does nothing if it is not lowered.
+	function restoreDiversion()
+	{
+		if (this.m.DiversionMaxLevelDifference != null)
+		{
+			::Const.Combat.DiversionMaxLevelDifference = this.m.DiversionMaxLevelDifference;
+			this.m.DiversionMaxLevelDifference = null;
+		}
 	}
 });
