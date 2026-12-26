@@ -1,5 +1,8 @@
 this.ai_rf_attack_lunge <- ::inherit("scripts/ai/tactical/behaviors/ai_attack_default", {
-	m = {},
+	m = {
+		OrigLungeMult = null,
+		OrigEngageMeleeMult = null
+	},
 	function create()
 	{
 		this.m.ID = ::Const.AI.Behavior.ID.RF_AttackLunge;
@@ -12,25 +15,30 @@ this.ai_rf_attack_lunge <- ::inherit("scripts/ai/tactical/behaviors/ai_attack_de
 
 	function onEvaluate( _entity )
 	{
-		local ret = this.ai_attack_default.onEvaluate(_entity);
-		if (this.m.Skill != null)
+		if (this.m.OrigLungeMult == null)
 		{
-			if (this.queryTargetsInMeleeRange(1, this.m.Skill.getMaxRange()).len() != 0)
-			{
-				this.getProperties().EngageRangeMin = _entity.getIdealRange();
-				this.getProperties().EngageRangeMax = _entity.getIdealRange();
-				this.getProperties().EngageRangeIdeal = _entity.getIdealRange();
-			}
-			else if (_entity.getInitiative() > 90)
-			{
-				// Encourage stopping at max range of Lunge and using that
-				// to engage instead of walking into the enemy's face with EngageMelee behavior
-				this.getProperties().EngageRangeMin = this.m.Skill.getMinRange();
-				this.getProperties().EngageRangeMax = this.m.Skill.getMaxRange();
-				this.getProperties().EngageRangeIdeal = this.m.Skill.getMaxRange();
-				this.getProperties().BehaviorMult[this.m.ID] *= 10;
-				this.getProperties().BehaviorMult[::Const.AI.Behavior.ID.EngageMelee] *= 0.1;
-			}
+			this.m.OrigLungeMult = this.getProperties().BehaviorMult[this.m.ID];
+			this.m.OrigEngageMeleeMult = this.getProperties().BehaviorMult[::Const.AI.Behavior.ID.EngageMelee];
+		}
+
+		local ret = this.ai_attack_default.onEvaluate(_entity);
+		if (this.m.Skill != null && this.queryTargetsInMeleeRange(1, this.m.Skill.getMaxRange()).len() == 0 && _entity.getInitiative() > 90)
+		{
+			// Encourage stopping at max range of Lunge and using that
+			// to engage instead of walking into the enemy's face with EngageMelee behavior
+			this.getProperties().EngageRangeMin = this.m.Skill.getMinRange();
+			this.getProperties().EngageRangeMax = this.m.Skill.getMaxRange();
+			this.getProperties().EngageRangeIdeal = this.m.Skill.getMaxRange();
+			this.getProperties().BehaviorMult[this.m.ID] = this.m.OrigLungeMult * 10;
+			this.getProperties().BehaviorMult[::Const.AI.Behavior.ID.EngageMelee] = this.m.OrigEngageMeleeMult * 0.1;
+		}
+		else
+		{
+			this.getProperties().EngageRangeMin = _entity.getIdealRange();
+			this.getProperties().EngageRangeMax = _entity.getIdealRange();
+			this.getProperties().EngageRangeIdeal = _entity.getIdealRange();
+			this.getProperties().BehaviorMult[this.m.ID] = this.m.OrigLungeMult;
+			this.getProperties().BehaviorMult[::Const.AI.Behavior.ID.EngageMelee] = this.m.OrigEngageMeleeMult;
 		}
 		return ret;
 	}
@@ -53,7 +61,7 @@ this.ai_rf_attack_lunge <- ::inherit("scripts/ai/tactical/behaviors/ai_attack_de
 		local mult = 0.0;
 
 		mult += (currZOC - newZOC) * ::Const.AI.Behavior.EngageMultipleOpponentsPenalty * this.getProperties().EngageTargetMultipleOpponentsMult;
-		mult += ::Const.AI.Behavior.EngageSpearwallTargetPenalty * this.querySpearwallValueForTile(_entity, targetTile);
+		mult -= ::Const.AI.Behavior.EngageSpearwallTargetPenalty * this.querySpearwallValueForTile(_entity, destTile);
 
 		if (myTile.IsBadTerrain)
 		{
@@ -75,19 +83,15 @@ this.ai_rf_attack_lunge <- ::inherit("scripts/ai/tactical/behaviors/ai_attack_de
 		}
 
 		mult += (destTile.Level - targetTile.Level) * ::Const.AI.Behavior.EngageTerrainLevelBonus * this.getProperties().EngageOnGoodTerrainBonusMult;
-		mult += myTile.TVTotal - destTile.TVTotal * ::Const.AI.Behavior.EngageTVValueMult * this.getProperties().EngageOnGoodTerrainBonusMult;
+		mult += (destTile.TVTotal - myTile.TVTotal) * ::Const.AI.Behavior.EngageTVValueMult * this.getProperties().EngageOnGoodTerrainBonusMult;
 
-		if (mult == 0)
+		if (mult >= 0)
 		{
-			return ret;
+			return ret * (1.0 + mult);
 		}
-		else if (mult > 0)
+		else
 		{
-			return ret * mult;
-		}
-		else if (mult < 0)
-		{
-			return mult < -1 ? ret * -0.5 / mult : ret * -1 * mult;
+			return ret / (1.0 - mult);
 		}
 	}
 });
