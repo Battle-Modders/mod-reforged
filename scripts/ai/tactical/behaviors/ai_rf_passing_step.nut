@@ -97,19 +97,35 @@ this.ai_rf_passing_step <- ::inherit("scripts/ai/tactical/behavior", {
 				BasePath = null,
 				Score = 1.0,
 				ScoreMult = 1.25 + (this.m.Skill.getFatigueCost() * 0.01), // Prefer staying in my tile unless there is a good reason to move
+				TotalScore = 0.0,
 				Reason = ""
 			}
 		];
 
-		local pathLength = 2;
-		local aoo = _entity.getSkills().getAttackOfOpportunity();
-		if (aoo != null)
+		local pathLength = 1;
+		local skillID = this.m.Skill.getID();
+		if (skillID != "actives.rf_move_under_cover" && skillID != "actives.rf_gain_ground")
 		{
 			local entityAP = _entity.getActionPoints();
 			local entityFat = _entity.getFatigueMax() - _entity.getFatigue();
-			local APCostPerStep = this.m.Skill.getActionPointCost() + aoo.getActionPointCost();
-			local fatCostPerStep = this.m.Skill.getFatigueCost() + aoo.getFatigueCost();
-			while (pathLength < this.m.MaxPathLength && APCostPerStep * pathLength < entityAP && fatCostPerStep * pathLength < entityFat)
+			local APCostPerStep = this.m.Skill.getActionPointCost();
+			local fatCostPerStep = this.m.Skill.getFatigueCost();
+
+			if (skillID == "actives.rf_passing_step")
+			{
+				local aoo = _entity.getSkills().getAttackOfOpportunity();
+				if (aoo != null)
+				{
+					APCostPerStep += aoo.getActionPointCost();
+					fatCostPerStep += aoo.getFatigueCost();
+				}
+				else
+				{
+					APCostPerStep = 999;
+				}
+			}
+
+			while (pathLength < this.m.MaxPathLength && APCostPerStep * (pathLength + 1) <= entityAP && fatCostPerStep * (pathLength + 1) <= entityFat)
 			{
 				pathLength++;
 			}
@@ -183,7 +199,10 @@ this.ai_rf_passing_step <- ::inherit("scripts/ai/tactical/behavior", {
 
 				foreach (enemy in enemies)
 				{
-					if (enemy.Actor.getMoraleState() != ::Const.MoraleState.Fleeing && !enemy.Actor.getTile().getZoneOfControlCountOtherThan(_entity.getAlliedFactions()) == 0 && !this.isRangedUnit(enemy.Actor) && this.queryActorTurnsNearTarget(enemy.Actor, allyTile, enemy.Actor) <= 1.0)
+					if (enemy.Actor.isNull())
+						continue;
+
+					if (enemy.Actor.getMoraleState() != ::Const.MoraleState.Fleeing && enemy.Actor.getTile().getZoneOfControlCountOtherThan(enemy.Actor.getAlliedFactions()) == 0 && !this.isRangedUnit(enemy.Actor) && this.queryActorTurnsNearTarget(enemy.Actor, allyTile, enemy.Actor).Turns <= 1.0)
 					{
 						// These two operations calculate the average of the old and new ScoreMult
 						path.ScoreMult += ::Const.AI.Behavior.EngageMeleeProtectPriorityTargetMult * this.getProperties().EngageLockDownTargetMult;
@@ -305,10 +324,10 @@ this.ai_rf_passing_step <- ::inherit("scripts/ai/tactical/behavior", {
 				}
 			}
 
-			if (::Reforged.Mod.Debug.isEnabled(::Reforged.DebugFlag.AI))
-				::logInfo(format("* Score: %f, ScoreMult: %f, Total Path Score: %f", path.Score, path.ScoreMult, path.Score * path.ScoreMult))
+			path.TotalScore = path.Score * path.ScoreMult;
 
-			path.Score *= path.ScoreMult;
+			if (::Reforged.Mod.Debug.isEnabled(::Reforged.DebugFlag.AI))
+				::logInfo(format("* Score: %f, ScoreMult: %f, Total Path Score: %f", path.Score, path.ScoreMult, path.TotalScore))
 		}
 
 		if (::Reforged.Mod.Debug.isEnabled(::Reforged.DebugFlag.AI))
@@ -328,11 +347,11 @@ this.ai_rf_passing_step <- ::inherit("scripts/ai/tactical/behavior", {
 					else
 						str += ::Const.Strings.Direction[(i == 0 ? myTile : path.Tiles[i - 1]).getDirectionTo(tile)] + ", ";
 				}
-				::logInfo(str + "Score: " + path.Score);
+				::logInfo(str + "Score: " + path.TotalScore);
 			}
 		}
 
-		paths.sort(@(a, b) a.Score <=> b.Score);
+		paths.sort(@(a, b) a.TotalScore <=> b.TotalScore);
 		local bestPath = paths.top();
 
 		if (bestPath.Tiles[0].isSameTileAs(myTile))
@@ -345,7 +364,7 @@ this.ai_rf_passing_step <- ::inherit("scripts/ai/tactical/behavior", {
 		this.m.Reason = bestPath.Reason;
 		this.m.TargetTile = bestPath.Tiles[0];
 
-		return ::Const.AI.Behavior.Score.RF_PassingStep * score * bestPath.Score * ::Math.minf(2.0, 1.0 / this.getProperties().OverallDefensivenessMult);
+		return ::Const.AI.Behavior.Score.RF_PassingStep * score * bestPath.TotalScore * ::Math.minf(2.0, 1.0 / this.getProperties().OverallDefensivenessMult);
 	}
 
 	function onExecute( _entity )
@@ -432,6 +451,7 @@ this.ai_rf_passing_step <- ::inherit("scripts/ai/tactical/behavior", {
 				BasePath = _basePath,
 				Score = 1.0,
 				ScoreMult = 1.0,
+				TotalScore = 0.0,
 				Reason = ""
 			};
 			ret.push(path);
