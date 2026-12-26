@@ -30,7 +30,7 @@ this.rf_old_swordmaster_scenario_old_age_event_1 <- this.inherit("scripts/events
 				this.List = [
 					{
 						id = 16,
-						icon = "ui/backgrounds/ptr_old_swordmaster_background.png",
+						icon = "ui/backgrounds/rf_old_swordmaster_background.png",
 						text = _event.m.Swordmaster.getName() + " grows older"
 					},
 					{
@@ -40,7 +40,7 @@ this.rf_old_swordmaster_scenario_old_age_event_1 <- this.inherit("scripts/events
 					},
 					{
 						id = 16,
-						icon = "ui/backgrounds/ptr_old_swordmaster_background.png",
+						icon = "ui/backgrounds/rf_old_swordmaster_background.png",
 						text = _event.m.Swordmaster.getName() + " will get weaker and lose Fatigue, Hitpoints and Initiative over time"
 					}
 				];
