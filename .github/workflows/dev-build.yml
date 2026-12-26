@@ -35,9 +35,6 @@ jobs:
     #   url: https://github.com/${{ github.repository }}/releases/tag/dev-latest
 
     env:
-      MOD_ROOT: ${{ github.workspace }}
-      MOD_PATH: ${{ github.workspace }}\mod_reforged
-      GAME_PATH: ${{ github.workspace }}\_game_fake
       IS_AI_REPHRASE_ACTIVE: ${{ github.event_name != 'workflow_dispatch' || inputs.ai_rephrase }}
       IS_INCLUDE_DIFFS_ACTIVE: ${{ github.event_name != 'workflow_dispatch' || (inputs.include_diffs && inputs.ai_rephrase) }}
 
@@ -62,11 +59,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         working-directory: ${{ github.workspace }}\mod_reforged
         run: |
+          Import-Module ./.github/actions/build-mod/ModParts.psm1
+
           # Ensure tags are available for comparison
           git fetch --tags --force
 
           # Determine comparison base: dev-latest tag if it exists AND is newer than the latest stable tag
-          $latestStableTag = git describe --tags --abbrev=0 --exclude="dev-latest" 2>$null
+          $latestStableTag = Get-LatestStableTag -MergedInto HEAD
           $devLatestExists = (git rev-parse --verify refs/tags/dev-latest 2>$null) -ne $null
           $hasDevLatest = $false
 
@@ -96,9 +95,9 @@ jobs:
 
           if ($compareBase) {
             Write-Host "Comparing changes against: $compareBase"
-            $diff = git diff --name-only "$compareBase..HEAD"
-            $coreChanged = $null -ne ($diff | Where-Object { $_ -notmatch '^(.github/|brushes/|gfx/|music/|sounds/|unpacked_brushes/)' })
-            $assetsChanged = $null -ne ($diff | Where-Object { $_ -notmatch '^(.github/|mod_reforged/|mod_reforged_AfterHooks/|preload/|scripts/|ui/)' })
+            $changed = Get-ChangedParts (Get-ChangedFiles $compareBase HEAD)
+            $coreChanged = $changed.Core
+            $assetsChanged = $changed.Assets
           }
 
           if (-not $coreChanged -and -not $assetsChanged) {
@@ -164,7 +163,7 @@ jobs:
             $repoVersion = $match.Groups[1].Value
             if (-not $isChanged) {
               $ver = if ($existingFull) { $existingFull } else { $repoVersion }
-              $req = if ($ver -match "(.+)\.[a-f0-9]{7}$") { $Matches[1] } else { $ver }
+              $req = $ver -replace '\+.*$' # without the commit SHA
               return @{ Full = $ver; Req = $req }
             }
             $v = $repoVersion.Split('.')
@@ -208,35 +207,15 @@ jobs:
           }
 
       # ------------------------------------------------------------
-      # 9. Setup BBBuilder
-      - name: Setup BBBuilder
+      # 9. Build mod
+      # ------------------------------------------------------------
+      - name: Build Mod
         if: steps.check.outputs.skip != 'true'
-        id: bbbuilder
-        uses: ./mod_reforged/.github/actions/setup-bbbuilder
+        uses: ./mod_reforged/.github/actions/build-mod
         with:
-          game_path: ${{ env.GAME_PATH }}
-          mod_root: ${{ env.MOD_ROOT }}
-
-      # ------------------------------------------------------------
-      # 11. Build mod
-      # ------------------------------------------------------------
-      - name: Build Core
-        if: steps.check.outputs.core_changed == 'true'
-        shell: cmd
-        working-directory: ${{ steps.bbbuilder.outputs.path }}
-        env:
-          DOTNET_ROLL_FORWARD: Major
-        run: |
-          BBbuilder.exe build "%MOD_PATH%" -rebuild -ex ".claude,.agents,tests,brushes,gfx,music,sounds,scripts/!mods_preload/mod_reforged_assets,scripts/!mods_preload/mod_reforged_patch" -zipname "${{ steps.versions.outputs.core_zip }}"
-
-      - name: Build Assets
-        if: steps.check.outputs.assets_changed == 'true'
-        shell: cmd
-        working-directory: ${{ steps.bbbuilder.outputs.path }}
-        env:
-          DOTNET_ROLL_FORWARD: Major
-        run: |
-          BBbuilder.exe build "%MOD_PATH%" -rebuild -ex ".claude,.agents,tests,mod_reforged,mod_reforged_AfterHooks,preload,scripts,ui" -in "scripts/!mods_preload/mod_reforged_assets" -zipname "${{ steps.versions.outputs.assets_zip }}"
+          mod_path: mod_reforged
+          core_zip: ${{ steps.check.outputs.core_changed == 'true' && steps.versions.outputs.core_zip || '' }}
+          assets_zip: ${{ steps.check.outputs.assets_changed == 'true' && steps.versions.outputs.assets_zip || '' }}
 
       # ------------------------------------------------------------
       # 5. Generate Technical Changelog
@@ -331,7 +310,7 @@ jobs:
       - name: Clean old release assets
         if: steps.check.outputs.skip != 'true'
         id: clean
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const tag = "dev-latest";
