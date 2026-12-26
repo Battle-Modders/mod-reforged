@@ -20,7 +20,8 @@ this.pg_rf_throwing <- ::inherit(::DynamicPerks.Class.PerkGroup, {
 	{
 		local rSkill = _perkTree.getProjectedAttributesAvg()[::Const.Attributes.RangedSkill];
 
-		if (rSkill >= 70 && rSkill < 80)
+		// Dynamic Perks doesn't ask the background anymore after a -1, so we respect its 0 here (e.g. melee-only backgrounds)
+		if (rSkill >= 70 && rSkill < 80 && _perkTree.getActor().getBackground().getPerkGroupMultiplier(this.getID(), _perkTree) != 0)
 		{
 			return -1;
 		}
