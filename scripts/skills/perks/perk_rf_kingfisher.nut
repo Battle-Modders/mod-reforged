@@ -75,21 +75,28 @@ this.perk_rf_kingfisher <- ::inherit("scripts/skills/skill", {
 
 	function onDeath( _fatalityType )
 	{
-		if (!::MSU.isNull(this.m.NetEffect))
-			this.m.NetEffect.m.KingfisherPerk = null;
-		this.setSpent(false, false);
+		if (this.m.IsSpent)
+		{
+			if (!::MSU.isNull(this.m.NetEffect))
+				this.m.NetEffect.m.KingfisherPerk = null;
+			this.setSpent(false, false);
+		}
 	}
 
 	function onCombatFinished()
 	{
 		this.skill.onCombatFinished();
-		this.setSpent(false);
+		if (this.m.IsSpent)
+			this.setSpent(false);
 	}
 
 	// The _reEquip parameter is used to properly unequip the net during onMovementFinished, because during that function container.m.IsUpdating
 	// is true so unequipping, equipping, and then trying to unequip again leads to errors in the skills of the item being unequipped.
 	function setSpent( _isSpent, _reEquip = true )
 	{
+		if (this.m.IsSpent == _isSpent)
+			return;
+
 		this.m.IsSpent = _isSpent;
 
 		local actor = this.getContainer().getActor();
@@ -109,6 +116,7 @@ this.perk_rf_kingfisher <- ::inherit("scripts/skills/skill", {
 			{
 				this.m.__BreakFreeSkill.setDecal(this.m.__BreakFreeSkill.m.RF_OriginalDecal);
 			}
+			this.m.__BreakFreeSkill = null;
 		}
 
 		local net = actor.getOffhandItem();
