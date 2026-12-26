@@ -48,16 +48,34 @@
 	// We use stack based add and remove to be compatible with mods that add this perk to all golems
 	q.grow = @(__original) { function grow( _instant = false )
 	{
-		if (this.m.Size == 2)
-			this.m.Skills.addByStack(::new("scripts/skills/perks/perk_stalwart"));
+		switch (this.m.Size)
+		{
+			case 1:
+				this.m.BaseProperties.Reach = ::Reforged.Reach.Default.BeastLarge;
+				break;
+
+			case 2:
+				this.m.BaseProperties.Reach = ::Reforged.Reach.Default.BeastHuge + 1;
+				this.m.Skills.addByStack(::new("scripts/skills/perks/perk_stalwart"));
+				break;
+		}
 
 		__original(_instant);
 	}}.grow;
 
 	q.shrink = @(__original) { function shrink( _instant = false )
 	{
-		if (this.m.Size == 3)
-			this.m.Skills.removeByStackByID("perk.stalwart");
+		switch (this.m.Size)
+		{
+			case 2:
+				this.m.BaseProperties.Reach = ::Reforged.Reach.Default.BeastSmall + 1;
+				break;
+
+			case 3:
+				this.m.BaseProperties.Reach = ::Reforged.Reach.Default.BeastLarge;
+				this.m.Skills.removeByStackByID("perk.stalwart");
+				break;
+		}
 
 		__original(_instant);
 	}}.shrink;
