@@ -89,9 +89,9 @@ local parties = [
 
 						if (this.getTopParty().getStartingResources() >= 900)
 						{
-							c.add(1, 15); // Output, Weight
-							c.add(2, 50);
-							c.add(3, 35);
+							c.setWeight(1, 15); // Output, Weight
+							c.setWeight(2, 50);
+							c.setWeight(3, 35);
 						}
 
 						this.HardMin = c.roll();
@@ -134,8 +134,8 @@ local parties = [
 
 			if (this.getTopParty().getStartingResources() >= 400)
 			{
-				c.add(1, 1); // Output, Weight
-				c.add(2, 2); // Output, Weight
+				c.setWeight(1, 1); // Output, Weight
+				c.setWeight(2, 2); // Output, Weight
 			}
 
 			this.HardMin = c.roll();
