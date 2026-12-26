@@ -520,7 +520,7 @@
 		{
 			return {
 				Name = format("<span style=\"color:%s\">Unknown garrison</span>", ::Const.UI.Color.NegativeValue),
-				Icon = "player_01_orientation",
+				Icon = "player_01_orientation", // check-images: ignore
 				Overlay = null
 			};
 		}

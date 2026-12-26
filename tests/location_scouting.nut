@@ -668,7 +668,7 @@ local function findTileAtDistance( _origin, _minDist, _maxDist )
 		::BBTest.assertEq(5, captured.Entities.len());
 		::BBTest.assertEq("Fortifications", captured.Entities[0].Name);
 		::BBTest.assertEq("Grimjaw the Champion", captured.Entities[1].Name);
-		::BBTest.assertEq("icons/miniboss.png", captured.Entities[1].Overlay);
+		::BBTest.assertEq("icons/miniboss.png", captured.Entities[1].Overlay); // check-images: ignore
 		::BBTest.assert(captured.Entities[2].Name.find("Orc Young") != null);
 		::BBTest.assert(captured.Entities[3].Name.find("Orc Berserkers") != null);
 		::BBTest.assert(captured.Entities[4].Name.find("Orc Warriors") != null);

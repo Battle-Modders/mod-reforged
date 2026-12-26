@@ -52,6 +52,26 @@ jobs:
           # This version doesn't know the new input client-id of create-github-app-token yet
           "$RUNNER_TEMP/actionlint" -color -ignore '"client-id" is not defined in action' -ignore '"app-id" which is required by action'
 
+  check-images:
+    name: Check Images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The images are not downloaded, only their names are needed
+          sparse-checkout: |
+            *.nut
+            /unpacked_brushes/*/metadata.xml
+            /.github/scripts/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Test the Check
+        run: python3 -m unittest discover .github/scripts
+
+      - name: Check Images
+        run: python3 .github/scripts/check_images.py
+
   build:
     name: Build
     runs-on: windows-latest
