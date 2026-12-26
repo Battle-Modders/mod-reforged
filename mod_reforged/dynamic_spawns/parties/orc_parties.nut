@@ -244,7 +244,7 @@ local parties = [
 			{
 				// 20% chance that either Berserkers or Warriors are absent.
 				// If true then 60% of the time it is Berserkers that are absent.
-				if (::Math.rand(1, 100) > 20)
+				if (::Math.rand(1, 100) <= 20)
 				{
 					if (::Math.rand(1, 100) <= 60)
 					{
