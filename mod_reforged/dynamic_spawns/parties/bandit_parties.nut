@@ -116,7 +116,7 @@ local parties = [
 
 			// Exclude baron from non-location spawns.
 			local worldEntity = this.getTopParty().getWorldEntity();
-			if (worldEntity != null && !worldEntity.isLocation())
+			if (worldEntity == null || !worldEntity.isLocation())
 			{
 				local baron = this.getSpawnable("Unit.RF.RF_BanditBaron");
 				if (baron != null)
@@ -175,7 +175,7 @@ local parties = [
 
 			// Exclude baron from non-location spawns.
 			local worldEntity = this.getTopParty().getWorldEntity();
-			if (worldEntity != null && !worldEntity.isLocation())
+			if (worldEntity == null || !worldEntity.isLocation())
 			{
 				local baron = this.getSpawnable("Unit.RF.RF_BanditBaron");
 				if (baron != null)
@@ -232,7 +232,7 @@ local parties = [
 
 			// Exclude baron from non-location spawns.
 			local worldEntity = this.getTopParty().getWorldEntity();
-			if (worldEntity != null && !worldEntity.isLocation())
+			if (worldEntity == null || !worldEntity.isLocation())
 			{
 				local baron = this.getSpawnable("Unit.RF.RF_BanditBaron");
 				if (baron != null)
