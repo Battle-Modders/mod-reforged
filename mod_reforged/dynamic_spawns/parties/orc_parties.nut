@@ -166,7 +166,7 @@ local parties = [
 			{
 				boss.HardMax = 0;
 			}
-			else
+			else if (boss.isValid())
 			{
 				boss.HardMin = 1;
 			}
