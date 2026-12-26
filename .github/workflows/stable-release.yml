@@ -1,164 +1,181 @@
+# Creates the drafts of a stable release for the newest version tag: first the assets, if they are needed, then core.
+# If a run fails, start it again. Both drafts are published by hand, the assets first.
 name: Build New Release Draft
 
 on:
   workflow_dispatch:
     inputs:
       test_run:
-        description: 'Build even if release exists (creates a test-VERSION release)'
+        description: 'Only build the newest commit of development and write its notes, create no drafts'
         type: boolean
         default: false
-        required: false
       ai_rephrase:
         description: 'Use AI to rephrase the changelog'
         type: boolean
         default: true
-        required: false
       include_diffs:
         description: 'Include code diffs in AI context for better summaries'
         type: boolean
         default: false
-        required: false
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: stable-release
+  cancel-in-progress: false
 
 jobs:
-  release:
-    runs-on: windows-latest
-    env:
-      IS_AI_REPHRASE_ACTIVE: ${{ github.event_name != 'workflow_dispatch' || inputs.ai_rephrase }}
-      IS_INCLUDE_DIFFS_ACTIVE: ${{ github.event_name != 'workflow_dispatch' || (inputs.include_diffs && inputs.ai_rephrase) }}
-
+  detect:
+    name: Check Versions
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # drafts are invisible without it
+    outputs:
+      action: ${{ steps.plan.outputs.action }}
+      commit: ${{ steps.plan.outputs.commit }}
+      core_zip: ${{ steps.plan.outputs.core_zip }}
+      assets_zip: ${{ steps.plan.outputs.assets_zip }}
+      assets_changed: ${{ steps.plan.outputs.assets_changed }}
     steps:
-      # 1. Checkout the workflow's actions, and all tags
-      - name: Checkout workflow repo (latest)
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
-          path: repo
-          ref: development
+          ref: ${{ github.workflow_sha }}
           fetch-depth: 0
+          sparse-checkout: .github # the mod files are read from the git history
+          persist-credentials: false
 
-      # 2. Identify Target Tag
-      - name: Find Latest Stable Tag
-        id: find-tag
+      - name: Plan
+        id: plan
         shell: pwsh
-        working-directory: repo
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          TEST_RUN: ${{ inputs.test_run }}
         run: |
-          $isTest = "${{ github.event.inputs.test_run }}" -eq "true"
-
-          if ($isTest) {
-              # For test runs, use the latest commit on development
-              $baseTag = gh api repos/${{ github.repository }}/commits/development --jq '.sha'
-              if (-not $baseTag) { throw "Could not find latest commit on development branch." }
-              Write-Host "Test run: Targeting development branch HEAD ($($baseTag.Substring(0,7)))"
-              $releaseTag = "test-$($baseTag.Substring(0,7))"
-              "skip=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          } else {
-              Import-Module ./.github/actions/build-mod/ModParts.psm1
-              $baseTag = Get-LatestStableTag
-              if (-not $baseTag) { throw "No stable tags found." }
-              Write-Host "Targeting latest stable tag: $baseTag"
-
-              # Check if a release already exists for this tag (using list avoids exit code 1 if not found)
-              $releases = gh release list --repo ${{ github.repository }} --limit 100 --json tagName --jq '.[].tagName'
-              if ($releases -contains $baseTag) {
-                  Write-Host "Release for $baseTag already exists. Exiting to prevent overwrite."
-                  "skip=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-              } else {
-                  "skip=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-              }
-              $releaseTag = $baseTag
+          Import-Module ./.github/actions/build-mod/ModParts.psm1, ./.github/scripts/release-tools.psm1
+          $tag = ''
+          $commit = 'origin/development'
+          if ($env:TEST_RUN -ne 'true') {
+            $tag = Get-LatestStableTag
+            if (-not $tag) { throw 'There is no version tag.' }
+            $commit = "refs/tags/$tag"
           }
+          $sha = Get-CommitSha $commit
+          if (-not $sha) { throw "Could not find $commit." }
+          $plan = Get-StablePlan -Repo $env:GITHUB_REPOSITORY -AssetsRepo "$env:GITHUB_REPOSITORY_OWNER/mod_reforged_assets" -Tag $tag -Commit $sha
+          Save-Plan $plan plan.json
+          if ($plan.action -eq 'none') { Write-Host "::notice::There already is a release or a finished draft for $tag. To build it again, delete the draft." }
 
-          "base_tag=$baseTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "release_tag=$releaseTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-
-      # 3. Checkout specifically on that tag
-      - name: Checkout repository
-        if: steps.find-tag.outputs.skip != 'true'
-        uses: actions/checkout@v7
+      - uses: actions/upload-artifact@v7
         with:
+          name: plan
+          path: plan.json
+          retention-days: 7
+
+  build:
+    name: Build
+    needs: detect
+    if: needs.detect.outputs.action == 'build'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: tools
+          sparse-checkout: .github
+          persist-credentials: false
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.detect.outputs.commit }}
           path: mod_reforged
-          ref: ${{ steps.find-tag.outputs.base_tag }}
+          persist-credentials: false
+
+      - name: Build
+        uses: ./tools/.github/actions/build-mod
+        with:
+          mod_path: mod_reforged
+          core_zip: ${{ needs.detect.outputs.core_zip }}
+          assets_zip: ${{ needs.detect.outputs.assets_zip }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: zips
+          path: mod_reforged/mod_reforged_*.zip
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0 # they are already compressed
+
+  notes:
+    name: Write Notes
+    needs: detect
+    if: needs.detect.outputs.action == 'build'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.workflow_sha }}
           fetch-depth: 0
+          sparse-checkout: .github
+          persist-credentials: false
 
-      # 4. Detect Changes & Extract Versions
-      - name: Detect Changes and Versions
-        id: info
-        if: steps.find-tag.outputs.skip != 'true'
+      - uses: actions/download-artifact@v8
+        with:
+          name: plan
+
+      - name: Write Notes
         shell: pwsh
-        working-directory: ${{ github.workspace }}\mod_reforged
+        env:
+          GH_TOKEN: ${{ github.token }}
+          USE_AI: ${{ inputs.ai_rephrase }}
+          INCLUDE_DIFFS: ${{ inputs.include_diffs }}
+          API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          INSTRUCTIONS: ${{ vars.AI_SYSTEM_INSTRUCTIONS_RELEASE_NOTES }}
+          MODELS: ${{ vars.GEMINI_TEXT_MODELS }}
         run: |
-          Import-Module ../repo/.github/actions/build-mod/ModParts.psm1
-          git fetch --tags --force
-          $baseTag = "${{ steps.find-tag.outputs.base_tag }}"
-          $releaseTag = "${{ steps.find-tag.outputs.release_tag }}"
-          $isTest = "${{ github.event.inputs.test_run }}" -eq "true"
-
-          # If it's a test run, we compare against the latest tag reached by HEAD.
-          # If it's a real release, we compare against the tag BEFORE the latest tag (since HEAD is the latest tag).
-          $previousTag = Get-LatestStableTag -MergedInto ($isTest ? 'HEAD' : 'HEAD^')
-
-          $coreChanged = $true
-          $assetsChanged = $true
-
-          if ($previousTag) {
-            Write-Host "Comparing $baseTag against previous stable: $previousTag"
-            $changed = Get-ChangedParts (Get-ChangedFiles $previousTag $baseTag)
-            $coreChanged = $changed.Core
-            $assetsChanged = $changed.Assets
+          Import-Module ./.github/scripts/release-tools.psm1, ./.github/scripts/release-page.psm1, ./.github/scripts/release-notes.psm1
+          $plan = Read-Plan plan.json
+          $options = @{
+            Repo = $env:GITHUB_REPOSITORY
+            UseAi = $env:USE_AI -eq 'true'
+            IncludeDiffs = $env:INCLUDE_DIFFS -eq 'true'
+            ApiKey = $env:API_KEY
+            Instructions = $env:INSTRUCTIONS
+            Models = $env:MODELS.Split(',').Trim()
           }
+          # The notes on the page of the dev build are kept as they are, with all edits
+          $newNotes = New-Notes -Commits @(Get-NoteCommits $plan.base $plan.commit) @options
+          $unreleased = Get-NoteCommits $plan.commit $plan.base | ForEach-Object { "- $($_.header) $(Get-NoteRef $env:GITHUB_REPOSITORY $_)" }
+          Format-StablePage (Join-PageNotes $plan.earlier $newNotes) $unreleased | Set-Content body.md -NoNewline
+          Get-Content body.md -Raw | Add-Content $env:GITHUB_STEP_SUMMARY
 
-          # Extract Versions from files
-          $coreFile = "scripts/!mods_preload/mod_reforged.nut"
-          $assetsFile = "scripts/!mods_preload/mod_reforged_assets/mod_reforged_assets_registration.nut"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: notes
+          path: body.md
+          retention-days: 7
 
-          $coreContent = Get-Content $coreFile -Raw
-          if ($coreContent -match 'Version\s*=\s*"([^"]+)"') { $coreVer = $Matches[1] }
+  publish:
+    name: Create Drafts
+    needs: [detect, build, notes]
+    if: ${{ !inputs.test_run }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          sparse-checkout: .github
+          persist-credentials: false
 
-          $assetsContent = Get-Content $assetsFile -Raw
-          if ($assetsContent -match 'Version\s*=\s*"([^"]+)"') { $assetsVer = $Matches[1] }
+      - uses: actions/download-artifact@v8 # each artifact gets its own folder
+        with:
+          path: artifacts
 
-          # The assets have their own version numbers, so their release gets its own tag
-          $assetsTag = $isTest ? $releaseTag : $assetsVer
-
-          $compareBase = $previousTag
-          $useDevNotes = "false"
-          git rev-parse --verify refs/tags/dev-latest 2>$null | Out-Null
-          $devLatestExists = $LASTEXITCODE -eq 0
-          if ($devLatestExists -and $previousTag) {
-              # Check if dev-latest is newer than previous stable and an ancestor of current HEAD.
-              # On the same commit as the previous stable, its notes are those of the previous stable.
-              $devIsPrev = (git rev-parse 'refs/tags/dev-latest^{commit}') -eq (git rev-parse "$previousTag^{commit}")
-              $devNewerThanPrev = -not $devIsPrev -and $(git merge-base --is-ancestor $previousTag refs/tags/dev-latest 2>$null; $LASTEXITCODE -eq 0)
-              $headNewerThanDev = $(git merge-base --is-ancestor refs/tags/dev-latest HEAD 2>$null; $LASTEXITCODE -eq 0)
-
-              if ($devNewerThanPrev -and $headNewerThanDev) {
-                  $compareBase = "refs/tags/dev-latest"
-                  $useDevNotes = "true"
-              }
-          }
-
-          $global:LASTEXITCODE = 0
-
-          "core_changed=$($coreChanged.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "assets_changed=$($assetsChanged.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "core_ver=$coreVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "assets_ver=$assetsVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "core_zip=mod_reforged_core-$coreVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "assets_zip=mod_reforged_assets-$assetsVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "assets_tag=$assetsTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "latest_tag=$releaseTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "compare_base=$compareBase" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "use_dev_notes=$useDevNotes" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "previous_tag=$previousTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-
-      # 5. Check that the assets version is new
       - name: Generate Token
         id: app-token
-        if: steps.find-tag.outputs.skip != 'true' && steps.info.outputs.assets_changed == 'true'
+        if: needs.detect.outputs.assets_changed == 'true'
         uses: actions/create-github-app-token@v3
         with:
           client-id: ${{ secrets.REFORGED_RELEASE_APP_ID }}
@@ -166,149 +183,12 @@ jobs:
           owner: ${{ github.repository_owner }}
           repositories: mod_reforged_assets
 
-      # Before anything is created: once the core draft exists, another run would skip everything
-      - name: Check Assets Version
-        if: steps.find-tag.outputs.skip != 'true' && steps.info.outputs.assets_changed == 'true'
+      - name: Create Drafts
         shell: pwsh
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }} # drafts are only visible with write access to the assets repo
-          ASSETS_REPO: ${{ github.repository_owner }}/mod_reforged_assets
-          TAG: ${{ steps.info.outputs.assets_tag }}
+          GH_TOKEN: ${{ github.token }}
+          ASSETS_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
-          $releases = gh api "repos/$env:ASSETS_REPO/releases" --paginate --jq '.[] | "\(.tag_name) \(if .draft then "draft" else "published" end)"'
-          if ($LASTEXITCODE) { throw 'Could not list the assets releases.' }
-          if ($releases -ccontains "$env:TAG draft") {
-            throw "$env:ASSETS_REPO already has a draft for $env:TAG. Delete it to build the assets again."
-          }
-          if ($releases -ccontains "$env:TAG published") {
-            throw "The assets changed, but $env:TAG is already released in $env:ASSETS_REPO. Bump the assets version, and the version that core requires."
-          }
-
-      # 9. Build
-      - name: Build Mod
-        if: steps.find-tag.outputs.skip != 'true'
-        uses: ./repo/.github/actions/build-mod
-        with:
-          mod_path: mod_reforged
-          core_zip: ${{ steps.info.outputs.core_changed == 'true' && steps.info.outputs.core_zip || '' }}
-          assets_zip: ${{ steps.info.outputs.assets_changed == 'true' && steps.info.outputs.assets_zip || '' }}
-
-      # 5. Generate Technical Changelog
-      - name: Generate Tech Notes
-        id: tech_notes
-        if: steps.find-tag.outputs.skip != 'true'
-        uses: ./repo/.github/actions/generate-changelog
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          base_tag: ${{ steps.info.outputs.compare_base }}
-          include_diffs: ${{ env.IS_INCLUDE_DIFFS_ACTIVE == 'true' }}
-          working_directory: mod_reforged
-
-      # 6. AI Rephrase Notes
-      - name: AI Rephrase
-        id: ai
-        if: steps.find-tag.outputs.skip != 'true' && env.IS_AI_REPHRASE_ACTIVE == 'true'
-        uses: ./repo/.github/actions/ai-rephrase
-        with:
-          items_file: ${{ steps.tech_notes.outputs.items_file }}
-          api_key: ${{ secrets.GEMINI_API_KEY }}
-          system_instructions: ${{ vars.AI_SYSTEM_INSTRUCTIONS_RELEASE_NOTES }}
-          models: ${{ vars.GEMINI_TEXT_MODELS }}
-
-      # 7. Assemble Release Body
-      - name: Assemble Release Body
-        id: assemble
-        if: steps.find-tag.outputs.skip != 'true'
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          AI_FRIENDLY: ${{ steps.ai.outputs.friendly_with_sha }}
-          TECH_FEATS: ${{ steps.tech_notes.outputs.feats_fixes }}
-          TECH_OTHERS: ${{ steps.tech_notes.outputs.others }}
-        run: |
-          function Get-MarkdownSection($text, $header) {
-              if ($text -match "(?ms)$header\s*\r?\n(?<content>.*?)(?=\r?\n###|\z)") { return $Matches['content'].Trim() }
-              return ""
-          }
-
-          $newFriendly = if ($env:IS_AI_REPHRASE_ACTIVE -eq "true") { $env:AI_FRIENDLY } else { "$($env:TECH_FEATS)`n$($env:TECH_OTHERS)" }
-
-          $mergedFeatures = Get-MarkdownSection $newFriendly "### FEATURES"
-          $mergedFixes = Get-MarkdownSection $newFriendly "### FIXES"
-          $mergedOthers = Get-MarkdownSection $newFriendly "### OTHER"
-
-          if ("${{ steps.info.outputs.use_dev_notes }}" -eq "true") {
-              $existingBody = (gh release view dev-latest --json body --jq '.body' --repo ${{ github.repository }} 2>$null) -join "`n"
-              if ($existingBody -match "(?ms)## (?:Total Changes|All Project Changes).*?\r?\n(?<totalContent>.*)") {
-                  $totalContent = $Matches['totalContent']
-                  $oldFeatures = Get-MarkdownSection $totalContent "### FEATURES"
-                  $oldFixes = Get-MarkdownSection $totalContent "### FIXES"
-                  $oldOthers = Get-MarkdownSection $totalContent "### OTHER"
-                  if ($oldFeatures) { $mergedFeatures = ($oldFeatures + "`n" + $mergedFeatures).Trim() }
-                  if ($oldFixes) { $mergedFixes = ($oldFixes + "`n" + $mergedFixes).Trim() }
-                  if ($oldOthers) { $mergedOthers = ($oldOthers + "`n" + $mergedOthers).Trim() }
-              }
-          }
-
-          $res = ""
-          if ($mergedFeatures) { $res += "### FEATURES`n$mergedFeatures`n`n" }
-          if ($mergedFixes) { $res += "### FIXES`n$mergedFixes`n`n" }
-
-          if (![string]::IsNullOrWhiteSpace($mergedOthers)) {
-              if (![string]::IsNullOrWhiteSpace($res)) { $res += "---`n" }
-              $res += "### OTHER`n$mergedOthers"
-          }
-          $delimiter = [guid]::NewGuid().ToString()
-          "body<<$delimiter" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          $res | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "$delimiter" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-
-      # 10. Release Core (Current Repo)
-      - name: Release Core
-        if: steps.find-tag.outputs.skip != 'true' && steps.info.outputs.core_changed == 'true'
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: ${{ steps.info.outputs.latest_tag }}
-          name: ${{ steps.info.outputs.latest_tag }}
-          files: mod_reforged/${{ steps.info.outputs.core_zip }}.zip
-          body: ${{ steps.assemble.outputs.body }}
-          draft: true
-          prerelease: false
-
-      # 11. Release Assets (External Repo in same Org)
-      # Publishing the draft creates its tag on the latest commit of the assets repo
-      - name: Release Assets to External Repo
-        if: steps.find-tag.outputs.skip != 'true' && steps.info.outputs.assets_changed == 'true'
-        uses: actions/github-script@v9
-        env:
-          ASSETS_ZIP: "mod_reforged/${{ steps.info.outputs.assets_zip }}.zip"
-          TAG: ${{ steps.info.outputs.assets_tag }}
-        with:
-          github-token: ${{ steps.app-token.outputs.token }}
-          script: |
-            const fs = require('fs');
-            const { ASSETS_ZIP, TAG } = process.env;
-            const owner = context.repo.owner;
-            const repo = 'mod_reforged_assets';
-
-            // 1. Create the draft release
-            const release = await github.rest.repos.createRelease({
-              owner,
-              repo,
-              tag_name: TAG,
-              name: TAG,
-              body: "",
-              draft: true,
-              prerelease: false
-            });
-
-            // 2. Upload the Asset
-            const assetData = fs.readFileSync(ASSETS_ZIP);
-            await github.rest.repos.uploadReleaseAsset({
-              owner,
-              repo,
-              release_id: release.data.id,
-              name: ASSETS_ZIP.split('/').pop(),
-              data: assetData
-            });
+          Import-Module ./.github/scripts/release-tools.psm1
+          Publish-StableDrafts -Repo $env:GITHUB_REPOSITORY -AssetsRepo "$env:GITHUB_REPOSITORY_OWNER/mod_reforged_assets" -AssetsToken $env:ASSETS_TOKEN `
+            -Plan (Read-Plan artifacts/plan/plan.json) -Body (Get-Content artifacts/notes/body.md -Raw) -ZipFolder artifacts/zips
