@@ -11,6 +11,21 @@ $VersionPattern = '(?<=\bVersion\s*=\s*")[^"]+'
 $RequiredAssetsPattern = '(?<="mod_reforged_assets\s*>=\s*)[^"\s]+'
 $StablePattern = '^\d+\.\d+\.\d+$'
 
+# Where the mods that core requires are released
+$RequiredModRepos = @{
+	mod_msu = 'MSUTeam/MSU'
+	mod_modern_hooks = 'MSUTeam/Modern-Hooks'
+	mod_nested_tooltips = 'MSUTeam/nested-tooltips'
+	mod_modular_vanilla = 'Battle-Modders/mod_modular_vanilla'
+	mod_dynamic_perks = 'Battle-Modders/Dynamic-Perks-Framework'
+	mod_dynamic_spawns = 'Battle-Modders/Dynamic-Spawns-Framework'
+	mod_item_tables = 'Battle-Modders/Item-Tables-Framework'
+	mod_upd = 'Battle-Modders/Unified-Perk-Descriptions'
+	mod_stack_based_skills = 'Battle-Modders/stack-based-skills'
+}
+# Not checked: the game itself, and Reforged's own assets, which are released together with core
+$UncheckedMods = '^(vanilla|dlc_\w+|mod_reforged_assets)$'
+
 # The only release of the dev build that may become public. All others are for testing and stay drafts.
 $PublicDevTag = 'dev-latest'
 
@@ -125,6 +140,40 @@ function Get-ModInfo([string]$Commit) {
 		Core = Get-Match $core $VersionPattern "version in $CoreFile"
 		Assets = Get-Match $assets $VersionPattern "version in $AssetsFile"
 		RequiredAssets = Get-Match $core $RequiredAssetsPattern "required assets version in $CoreFile"
+		RequiredMods = @(Read-RequiredMods $core)
+	}
+}
+
+# The entries of the list requiredMods, for example "mod_msu >= 1.9.0". Modern Hooks also allows a name and a note
+# after that: "mod_msu >= 1.9.0 (MSU) [Get it from NexusMods]"
+function Read-RequiredMods([string]$Core) {
+	# Entries can contain a ] or // in their note, so strings are always read as a whole
+	$code = $Core -replace '("[^"\n]*")|//.*|/\*[\s\S]*?\*/', '$1'
+	$list = Get-Match $code '(?<=\brequiredMods\s*=\s*\[)(?:"[^"]*"|[^\]"])+' "list requiredMods in $CoreFile"
+	[regex]::Matches($list, '"([^"]*)"') | ForEach-Object { $_.Groups[1].Value }
+}
+
+# One message for each required mod that players can't download in the required version
+function Get-RequirementProblems([string[]]$RequiredMods) {
+	foreach ($entry in $RequiredMods) {
+		$match = [regex]::Match($entry, '^(?<id>\w+)(\s*>=\s*(?<version>[^\s(\[]+))?(\s*\(.+?\))?(\s*\[.+\])?$')
+		$id = $match.Groups['id'].Value
+		$required = $match.Groups['version'].Value
+		if ($id -match $UncheckedMods) { continue }
+		if (-not $id -or ($required -and -not ($required -as [semver]))) {
+			"The check of the required mods can't read '$entry'."
+			continue
+		}
+		$repo = $RequiredModRepos[$id]
+		if (-not $repo) {
+			"Core requires $id, but its repo is not in the list RequiredModRepos in release-tools.psm1."
+			continue
+		}
+		# Prereleases only count if one is asked for
+		$published = Get-Releases $repo | Where-Object { -not $_.draft -and (-not $_.prerelease -or $required -like '*-*') } |
+			ForEach-Object { $_.tag_name -replace '^v' -as [semver] } | Sort-Object -Descending | Select-Object -First 1
+		if (-not $published) { "Core requires $entry, but $repo has no published version." }
+		elseif ($required -and $published -lt [semver]$required) { "Core requires $entry, but the newest published version in $repo is $published." }
 	}
 }
 
@@ -380,7 +429,8 @@ function New-StablePlan {
 		[string[]]$PublishedAssets,
 		$Info,
 		$Release,
-		$Changed
+		$Changed,
+		[string[]]$RequirementProblems # from Get-RequirementProblems
 	)
 	$plan = [ordered]@{
 		action = 'build'
@@ -402,6 +452,7 @@ function New-StablePlan {
 		if ($Tag -and $Info.Core -cne $Tag) { "The tag is $Tag, but the version in $CoreFile is $($Info.Core)." }
 		if ($Info.RequiredAssets -cne $Info.Assets) { "Core requires the assets $($Info.RequiredAssets), but their version in $AssetsFile is $($Info.Assets)." }
 		if ($Changed.Assets -and $Info.Assets -cin $PublishedAssets) { "The assets changed since $Stable, but $($Info.Assets) is already released. Bump the assets version, and the version that core requires." }
+		$RequirementProblems | Where-Object { $_ }
 	)
 	if ($problems -and $Tag) { throw ($problems -join "`n") }
 	foreach ($problem in $problems) { Write-Warning "A release would fail: $problem" }
@@ -416,7 +467,9 @@ function Get-StablePlan([string]$Repo, [string]$AssetsRepo, [string]$Tag, [strin
 	$release = if ($Tag) { Select-Release $releases $Tag }
 	$stable = Get-PublishedStable @($releases | Where-Object { $_.tag_name -cne $Tag }) $Commit
 	Write-Host "Comparing $Commit with $stable"
-	$plan = New-StablePlan -Tag $Tag -Commit $Commit -Stable $stable -Info (Get-ModInfo $Commit) -Release $release `
+	$info = Get-ModInfo $Commit
+	$plan = New-StablePlan -Tag $Tag -Commit $Commit -Stable $stable -Info $info -Release $release `
+		-RequirementProblems @(Get-RequirementProblems $info.RequiredMods) `
 		-PublishedAssets @(Select-StableVersions (Get-Releases $AssetsRepo)) `
 		-Changed (Get-ChangedParts (Get-ChangedFiles "refs/tags/$stable" $Commit))
 
