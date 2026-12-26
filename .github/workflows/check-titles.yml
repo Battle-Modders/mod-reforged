@@ -1,0 +1,45 @@
+# Warns if the title of a PR or of one of its commits doesn't start with a type like "feat:" or "fix:".
+# The release notes are sorted by these types. It is only a warning: the run stays green.
+name: Check Titles
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  pull-requests: read
+
+concurrency:
+  group: check-titles-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check-titles:
+    name: Check Titles
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Titles
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          types='balance|build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test'
+          # Merge commits are left out
+          commits=$(gh api --paginate "repos/$REPO/pulls/$PR/commits?per_page=100" --jq '.[] | select(.parents | length < 2) | .commit.message | split("\n")[0]')
+
+          wrong=''
+          while IFS= read -r title; do
+            [[ $title ]] || continue # there are only merge commits
+            if [[ ! $title =~ ^($types)(\([^\)]+\))?!?:\ [^\ ] && ! $title =~ ^Revert\ \" ]]; then
+              title=${title//'%'/%25} # GitHub would read it as an escape sequence
+              wrong+="%0A- ${title//$'\r'/}"
+            fi
+          done < <(printf '%s\n' "$PR_TITLE" "$commits" | sort -u)
+
+          if [[ $wrong ]]; then
+            echo "::warning title=Titles without a type::Titles should start with one of ${types//|/, }, for example \"fix: ...\" or \"feat(bal): ...\". These don't:$wrong"
+          else
+            echo 'All titles are fine.'
+          fi
