@@ -597,6 +597,9 @@
 			DestTerrainEffect = null,
 			CurrTerrainEffect = null,
 			CurrTerrainEffectIdx = null,
+			// Skills that were not garbage before the preview; restored in cleanupMovementPreview so that
+			// effects calling removeSelf() on the previewed tile (e.g. smoke_effect) are not permanently removed.
+			NonGarbageSkills = [],
 			// Actors whose properties were recalculated for the preview (ID -> actor), see updateForPreviewOnce.
 			// The cleanup recalculates them again.
 			ActorsToUpdate = {},
@@ -655,6 +658,11 @@
 		// instead of doing `container.add` because we don't want to *actually* add or remove
 		// the terrain effects and don't want to trigger their `onAdded` or `onRemoved`.
 		local skills = entity.getSkills();
+		foreach (s in skills.m.Skills)
+		{
+			if (!s.m.IsGarbage)
+				_tag.NonGarbageSkills.push(s);
+		}
 		if (::Const.Tactical.TerrainEffect[currTile.Type].len() > 0)
 		{
 			local id = ::Const.Tactical.TerrainEffectID[currTile.Type];
@@ -720,6 +728,11 @@
 
 		if (_tag.CurrTerrainEffect != null)
 			skills.insert(_tag.CurrTerrainEffectIdx, _tag.CurrTerrainEffect);
+
+		foreach (s in _tag.NonGarbageSkills)
+		{
+			s.m.IsGarbage = false;
+		}
 
 		foreach (a in _tag.ActorsToUpdate)
 		{
