@@ -17,6 +17,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  test-scripts:
+    name: Test Release Scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+
+      - name: Run Pester
+        shell: pwsh
+        run: Invoke-Pester .github/scripts -CI -Output Detailed
+
   build:
     name: Build
     runs-on: windows-latest
