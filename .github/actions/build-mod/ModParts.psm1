@@ -48,12 +48,9 @@ function Get-ZipArguments([string]$ModPath, [ValidateSet('Core', 'Assets')][stri
 	return '-excludedfolders', (($excluded + $CoreFolders) -join ','), '-includedfolders', $AssetsRegistration
 }
 
-# The newest stable version tag (x.y.z), or nothing if there is none.
-# With -MergedInto only tags in that commit's history count.
-function Get-LatestStableTag([string]$MergedInto) {
-	$options = @()
-	if ($MergedInto) { $options += '--merged', $MergedInto }
-	$tags = git tag --sort=-version:refname @options
+# The newest stable version tag (x.y.z), or nothing if there is none
+function Get-LatestStableTag {
+	$tags = git tag --sort=-version:refname
 	if ($LASTEXITCODE) { throw 'Could not list the tags.' }
 	return $tags | Where-Object { $_ -match '^\d+\.\d+\.\d+$' } | Select-Object -First 1
 }
