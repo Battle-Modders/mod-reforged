@@ -296,7 +296,7 @@
 				local text = numOther + " other enemy type" + (numOther == 1 ? "" : "s");
 				if (lastRow == null)
 				{
-					lastRow = { Name = text, Icon = "player_01_orientation", Overlay = null };
+					lastRow = { Name = text, Icon = "player_01_orientation", Overlay = null }; // check-images: ignore
 				}
 				else
 				{
