@@ -47,6 +47,12 @@ local unitBlocks = [
 			Units = [{ BaseID = "Unit.RF.Slave" }]
 		}
 	},
+	{
+		ID = "UnitBlock.RF.NorthernSlave",
+		DynamicDefs = {
+			Units = [{ BaseID = "Unit.RF.NorthernSlave" }]
+		}
+	},
 
 // Caravan
 	{

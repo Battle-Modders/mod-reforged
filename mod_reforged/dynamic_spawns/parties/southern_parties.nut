@@ -105,7 +105,7 @@ local parties = [
 		VisionMult = 1.0,
 		DynamicDefs = {
 			UnitBlocks = [
-				{ BaseID = "UnitBlock.RF.Slave", RatioMin = 0.00, RatioMax = 1.00 }
+				{ BaseID = "UnitBlock.RF.NorthernSlave", RatioMin = 0.00, RatioMax = 1.00 }
 			]
 		}
 	},
