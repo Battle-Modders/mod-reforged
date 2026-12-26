@@ -1220,15 +1220,22 @@ local vanillaDescriptions = [
 	RF_Fencer = ::UPD.getDescription({
 		Fluff = "Master the art of fighting with a nimble sword.",
 		Requirement = "Fencing Sword",
-		Effects = [{
-			Type = ::UPD.EffectType.Passive,
-			Description = [
-				"Skills build up " + ::MSU.Text.colorPositive("20%") + " less [Fatigue|Concept.Fatigue].",
-				"[$ $|Skill+lunge_skill] and [$ $|Skill+skewer_skill] gain " + ::MSU.Text.colorPositive("+10%") + " chance to hit.",
-				"The Damage Type requirement from [$ $|Skill+rf_passing_step_skill] is removed.",
-				"Gain the [$ $|Skill+perforate_skill] skill."
-			]
-		}]
+		Effects = [
+			{
+				Type = ::UPD.EffectType.Passive,
+				Description = [
+					"Skills build up " + ::MSU.Text.colorPositive("20%") + " less [Fatigue|Concept.Fatigue].",
+					"[$ $|Skill+lunge_skill] and [$ $|Skill+skewer_skill] gain " + ::MSU.Text.colorPositive("+10%") + " chance to hit.",
+					"The Damage Type requirement from [$ $|Skill+rf_passing_step_skill] is removed."
+				]
+			},
+			{
+				Type = ::UPD.EffectType.Active,
+				Description = [
+					"Gain the [$ $|Skill+perforate_skill] skill."
+				]
+			}
+		]
 	}),
 	RF_FeralRage = ::UPD.getDescription({
 		Fluff = "Like sheep before a wolf!",
