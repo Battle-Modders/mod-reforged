@@ -26,17 +26,23 @@ jobs:
   release:
     runs-on: windows-latest
     env:
-      MOD_ROOT: ${{ github.workspace }}
-      MOD_PATH: ${{ github.workspace }}\mod_reforged
-      GAME_PATH: ${{ github.workspace }}\_game_fake
       IS_AI_REPHRASE_ACTIVE: ${{ github.event_name != 'workflow_dispatch' || inputs.ai_rephrase }}
       IS_INCLUDE_DIFFS_ACTIVE: ${{ github.event_name != 'workflow_dispatch' || (inputs.include_diffs && inputs.ai_rephrase) }}
 
     steps:
-      # 1. Identify Target Tag
+      # 1. Checkout the workflow's actions, and all tags
+      - name: Checkout workflow repo (latest)
+        uses: actions/checkout@v7
+        with:
+          path: repo
+          ref: development
+          fetch-depth: 0
+
+      # 2. Identify Target Tag
       - name: Find Latest Stable Tag
         id: find-tag
         shell: pwsh
+        working-directory: repo
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -50,8 +56,8 @@ jobs:
               $releaseTag = "test-$($baseTag.Substring(0,7))"
               "skip=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           } else {
-              # Detect latest tag via API to avoid checking out the branch first
-              $baseTag = gh api repos/${{ github.repository }}/tags --jq '[.[] | select(.name != "dev-latest")][0].name'
+              Import-Module ./.github/actions/build-mod/ModParts.psm1
+              $baseTag = Get-LatestStableTag
               if (-not $baseTag) { throw "No stable tags found." }
               Write-Host "Targeting latest stable tag: $baseTag"
 
@@ -69,15 +75,7 @@ jobs:
           "base_tag=$baseTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "release_tag=$releaseTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
-      # 2. Checkout specifically on that tag
-      - name: Checkout workflow repo (latest)
-        if: steps.find-tag.outputs.skip != 'true'
-        uses: actions/checkout@v7
-        with:
-          path: repo
-          ref: development
-          fetch-depth: 0
-
+      # 3. Checkout specifically on that tag
       - name: Checkout repository
         if: steps.find-tag.outputs.skip != 'true'
         uses: actions/checkout@v7
@@ -86,15 +84,6 @@ jobs:
           ref: ${{ steps.find-tag.outputs.base_tag }}
           fetch-depth: 0
 
-      - name: Debug repo actions
-        shell: pwsh
-        run: |
-          Write-Host "Workspace:"
-          Get-ChildItem "${{ github.workspace }}"
-
-          Write-Host "`nRepo actions:"
-          Get-ChildItem "${{ github.workspace }}\repo\.github\actions" -Recurse
-
       # 4. Detect Changes & Extract Versions
       - name: Detect Changes and Versions
         id: info
@@ -102,6 +91,7 @@ jobs:
         shell: pwsh
         working-directory: ${{ github.workspace }}\mod_reforged
         run: |
+          Import-Module ../repo/.github/actions/build-mod/ModParts.psm1
           git fetch --tags --force
           $baseTag = "${{ steps.find-tag.outputs.base_tag }}"
           $releaseTag = "${{ steps.find-tag.outputs.release_tag }}"
@@ -109,20 +99,16 @@ jobs:
 
           # If it's a test run, we compare against the latest tag reached by HEAD.
           # If it's a real release, we compare against the tag BEFORE the latest tag (since HEAD is the latest tag).
-          $previousTag = if ($isTest) {
-            git describe --tags --abbrev=0 --exclude="dev-latest" "HEAD" 2>$null
-          } else {
-            git describe --tags --abbrev=0 --exclude="dev-latest" "HEAD^" 2>$null
-          }
+          $previousTag = Get-LatestStableTag -MergedInto ($isTest ? 'HEAD' : 'HEAD^')
 
           $coreChanged = $true
           $assetsChanged = $true
 
           if ($previousTag) {
             Write-Host "Comparing $baseTag against previous stable: $previousTag"
-            $diff = git diff --name-only "$previousTag..$baseTag"
-            $coreChanged = $null -ne ($diff | Where-Object { $_ -notmatch '^(brushes/|gfx/|music/|sounds/|unpacked_brushes/)' })
-            $assetsChanged = $null -ne ($diff | Where-Object { $_ -notmatch '^(.github/|mod_reforged/|mod_reforged_AfterHooks/|preload/|scripts/|ui/)' })
+            $changed = Get-ChangedParts (Get-ChangedFiles $previousTag $baseTag)
+            $coreChanged = $changed.Core
+            $assetsChanged = $changed.Assets
           }
 
           # Extract Versions from files
@@ -135,13 +121,18 @@ jobs:
           $assetsContent = Get-Content $assetsFile -Raw
           if ($assetsContent -match 'Version\s*=\s*"([^"]+)"') { $assetsVer = $Matches[1] }
 
+          # The assets have their own version numbers, so their release gets its own tag
+          $assetsTag = $isTest ? $releaseTag : $assetsVer
+
           $compareBase = $previousTag
           $useDevNotes = "false"
           git rev-parse --verify refs/tags/dev-latest 2>$null | Out-Null
           $devLatestExists = $LASTEXITCODE -eq 0
           if ($devLatestExists -and $previousTag) {
-              # Check if dev-latest is newer than previous stable and an ancestor of current HEAD
-              $devNewerThanPrev = $(git merge-base --is-ancestor $previousTag refs/tags/dev-latest 2>$null; $LASTEXITCODE -eq 0)
+              # Check if dev-latest is newer than previous stable and an ancestor of current HEAD.
+              # On the same commit as the previous stable, its notes are those of the previous stable.
+              $devIsPrev = (git rev-parse 'refs/tags/dev-latest^{commit}') -eq (git rev-parse "$previousTag^{commit}")
+              $devNewerThanPrev = -not $devIsPrev -and $(git merge-base --is-ancestor $previousTag refs/tags/dev-latest 2>$null; $LASTEXITCODE -eq 0)
               $headNewerThanDev = $(git merge-base --is-ancestor refs/tags/dev-latest HEAD 2>$null; $LASTEXITCODE -eq 0)
 
               if ($devNewerThanPrev -and $headNewerThanDev) {
@@ -158,36 +149,49 @@ jobs:
           "assets_ver=$assetsVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "core_zip=mod_reforged_core-$coreVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "assets_zip=mod_reforged_assets-$assetsVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "assets_tag=$assetsTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "latest_tag=$releaseTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "compare_base=$compareBase" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "use_dev_notes=$useDevNotes" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "previous_tag=$previousTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
-      # 3. Setup BBBuilder
-      - name: Setup BBBuilder
-        id: bbbuilder
-        if: steps.find-tag.outputs.skip != 'true'
-        uses: ./repo/.github/actions/setup-bbbuilder
+      # 5. Check that the assets version is new
+      - name: Generate Token
+        id: app-token
+        if: steps.find-tag.outputs.skip != 'true' && steps.info.outputs.assets_changed == 'true'
+        uses: actions/create-github-app-token@v3
         with:
-          game_path: ${{ env.GAME_PATH }}
-          mod_root: ${{ env.MOD_ROOT }}
+          client-id: ${{ secrets.REFORGED_RELEASE_APP_ID }}
+          private-key: ${{ secrets.REFORGED_RELEASE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: mod_reforged_assets
+
+      # Before anything is created: once the core draft exists, another run would skip everything
+      - name: Check Assets Version
+        if: steps.find-tag.outputs.skip != 'true' && steps.info.outputs.assets_changed == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }} # drafts are only visible with write access to the assets repo
+          ASSETS_REPO: ${{ github.repository_owner }}/mod_reforged_assets
+          TAG: ${{ steps.info.outputs.assets_tag }}
+        run: |
+          $releases = gh api "repos/$env:ASSETS_REPO/releases" --paginate --jq '.[] | "\(.tag_name) \(if .draft then "draft" else "published" end)"'
+          if ($LASTEXITCODE) { throw 'Could not list the assets releases.' }
+          if ($releases -ccontains "$env:TAG draft") {
+            throw "$env:ASSETS_REPO already has a draft for $env:TAG. Delete it to build the assets again."
+          }
+          if ($releases -ccontains "$env:TAG published") {
+            throw "The assets changed, but $env:TAG is already released in $env:ASSETS_REPO. Bump the assets version, and the version that core requires."
+          }
 
       # 9. Build
-      - name: Build Core
-        if: steps.find-tag.outputs.skip != 'true' && steps.info.outputs.core_changed == 'true'
-        shell: cmd
-        working-directory: ${{ steps.bbbuilder.outputs.path }}
-        env:
-          DOTNET_ROLL_FORWARD: Major
-        run: BBbuilder.exe build "%MOD_PATH%" -rebuild -ex ".claude,.agents,tests,brushes,gfx,music,sounds,scripts/!mods_preload/mod_reforged_assets,scripts/!mods_preload/mod_reforged_patch" -zipname "${{ steps.info.outputs.core_zip }}"
-
-      - name: Build Assets
-        if: steps.find-tag.outputs.skip != 'true' && steps.info.outputs.assets_changed == 'true'
-        shell: cmd
-        working-directory: ${{ steps.bbbuilder.outputs.path }}
-        env:
-          DOTNET_ROLL_FORWARD: Major
-        run: BBbuilder.exe build "%MOD_PATH%" -rebuild -ex ".claude,.agents,tests,mod_reforged,mod_reforged_AfterHooks,preload,scripts,ui" -in "scripts/!mods_preload/mod_reforged_assets" -zipname "${{ steps.info.outputs.assets_zip }}"
+      - name: Build Mod
+        if: steps.find-tag.outputs.skip != 'true'
+        uses: ./repo/.github/actions/build-mod
+        with:
+          mod_path: mod_reforged
+          core_zip: ${{ steps.info.outputs.core_changed == 'true' && steps.info.outputs.core_zip || '' }}
+          assets_zip: ${{ steps.info.outputs.assets_changed == 'true' && steps.info.outputs.assets_zip || '' }}
 
       # 5. Generate Technical Changelog
       - name: Generate Tech Notes
@@ -273,41 +277,22 @@ jobs:
           prerelease: false
 
       # 11. Release Assets (External Repo in same Org)
-      # This creates a tag on the latest commit of the assets repo and uploads the build
-      - name: Generate Token
-        id: app-token
-        if: steps.find-tag.outputs.skip != 'true' && steps.info.outputs.assets_changed == 'true'
-        uses: actions/create-github-app-token@v3
-        with:
-          client-id: ${{ secrets.REFORGED_RELEASE_APP_ID }}
-          private-key: ${{ secrets.REFORGED_RELEASE_APP_PRIVATE_KEY }}
-          owner: ${{ github.repository_owner }}
-          repositories: mod_reforged_assets
-
+      # Publishing the draft creates its tag on the latest commit of the assets repo
       - name: Release Assets to External Repo
         if: steps.find-tag.outputs.skip != 'true' && steps.info.outputs.assets_changed == 'true'
         uses: actions/github-script@v9
         env:
-          EXTERNAL_TOKEN: ${{ steps.app-token.outputs.token }}
           ASSETS_ZIP: "mod_reforged/${{ steps.info.outputs.assets_zip }}.zip"
-          TAG: ${{ steps.info.outputs.latest_tag }}
+          TAG: ${{ steps.info.outputs.assets_tag }}
         with:
           github-token: ${{ steps.app-token.outputs.token }}
           script: |
             const fs = require('fs');
-            const { EXTERNAL_TOKEN, ASSETS_ZIP, TAG } = process.env;
+            const { ASSETS_ZIP, TAG } = process.env;
             const owner = context.repo.owner;
             const repo = 'mod_reforged_assets';
 
-            // 1. Get the SHA of the latest commit on the default branch
-            const { data: repoInfo } = await github.rest.repos.get({ owner, repo });
-            const { data: refData } = await github.rest.git.getRef({ owner, repo, ref: `heads/${repoInfo.default_branch}` });
-            const sha = refData.object.sha;
-
-            // 2. Create the tag (ref)
-            await github.rest.git.createRef({ owner, repo, ref: `refs/tags/${TAG}`, sha });
-
-            // 3. Create the Release
+            // 1. Create the draft release
             const release = await github.rest.repos.createRelease({
               owner,
               repo,
@@ -318,7 +303,7 @@ jobs:
               prerelease: false
             });
 
-            // 4. Upload the Asset
+            // 2. Upload the Asset
             const assetData = fs.readFileSync(ASSETS_ZIP);
             await github.rest.repos.uploadReleaseAsset({
               owner,
