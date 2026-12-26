@@ -96,6 +96,25 @@ function ConvertFrom-AiResponse([string]$Json, [string[]]$Ids) {
 	return $texts
 }
 
+# Sends a request to a model. Tries again after temporary errors, mostly 503 while the model is overloaded.
+# Not after 429: a used-up quota doesn't come back that fast, and the next model has its own.
+# -MaximumRetryCount isn't used because it also repeats requests that can't succeed, like one with an unknown model.
+function Send-AiRequest([string]$Model, [string]$ApiKey, [string]$Request) {
+	$waits = 5, 15 # seconds
+	for ($try = 0; ; $try++) {
+		try {
+			return Invoke-RestMethod -Method POST -Uri "https://generativelanguage.googleapis.com/v1beta/models/${Model}:generateContent" `
+				-Headers @{ 'x-goog-api-key' = $ApiKey } -Body ([Text.Encoding]::UTF8.GetBytes($Request)) -ContentType 'application/json; charset=utf-8' -TimeoutSec 300
+		}
+		catch {
+			$status = [int]$_.Exception.Response.StatusCode # 0 without a response, for example after a timeout
+			if ($try -ge $waits.Count -or -not ($status -eq 408 -or $status -ge 500)) { throw }
+			Write-Host "$Model returned the error $status, trying again in $($waits[$try]) seconds"
+			Start-Sleep -Seconds $waits[$try]
+		}
+	}
+}
+
 # Asks one model after the other. Returns nothing if all of them fail.
 function Invoke-Ai($Items, [string]$ApiKey, [string]$Instructions, [string[]]$Models) {
 	$request = ConvertTo-Json -Depth 20 @{
@@ -121,8 +140,7 @@ function Invoke-Ai($Items, [string]$ApiKey, [string]$Instructions, [string[]]$Mo
 	foreach ($model in $Models) {
 		try {
 			Write-Host "Asking $model about $(@($Items).Count) changes"
-			$response = Invoke-RestMethod -Method POST -Uri "https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent" `
-				-Headers @{ 'x-goog-api-key' = $ApiKey } -Body ([Text.Encoding]::UTF8.GetBytes($request)) -ContentType 'application/json; charset=utf-8' -TimeoutSec 300
+			$response = Send-AiRequest $model $ApiKey $request
 			$text = (@($response.candidates[0].content.parts) | Where-Object { -not $_.thought } | ForEach-Object text) -join ''
 			return ConvertFrom-AiResponse $text @($Items | ForEach-Object { $_.id })
 		}
