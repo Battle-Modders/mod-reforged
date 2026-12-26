@@ -1,4 +1,11 @@
 ::Reforged.HooksMod.hook("scripts/entity/tactical/enemies/ghost_knight", function(q) {
+	q.create = @(__original) { function create()
+	{
+		__original();
+		// Add the ghost flag so it prevents him from getting injuries in Reforged.
+		this.getFlags().add("ghost");
+	}}.create;
+
 	q.onInit = @() { function onInit()
 	{
 		this.actor.onInit();
