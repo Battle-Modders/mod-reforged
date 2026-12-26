@@ -1,5 +1,5 @@
 ::Reforged <- {
-	Version = "0.9.3",
+	Version = "0.10.0",
 	ID = "mod_reforged",
 	Name = "Reforged Mod",
 	ItemTable = {},
@@ -23,7 +23,7 @@
 
 local requiredMods = [
 	"vanilla >= 1.5.2-2",
-	"mod_modular_vanilla >= 0.8.3",
+	"mod_modular_vanilla >= 0.9.4",
 	"mod_msu >= 1.9.0",
 	"mod_nested_tooltips >= 0.5.7",
 	"mod_modern_hooks >= 0.4.10"
@@ -37,7 +37,7 @@ local requiredMods = [
 	"mod_item_tables >= 0.1.3",
 	"mod_upd",
 	"mod_stack_based_skills >= 0.5.1",
-	"mod_reforged_assets >= 0.1.4"
+	"mod_reforged_assets >= 0.1.5"
 ];
 
 ::Reforged.HooksMod <- ::Hooks.register(::Reforged.ID, ::Reforged.Version, ::Reforged.Name);
