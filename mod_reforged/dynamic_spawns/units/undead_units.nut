@@ -20,13 +20,13 @@ local units = [
 	{
 		ID = "Unit.RF.SkeletonHeavy",
 		Troop = "SkeletonHeavy",
-		Figure = "figure_skeleton_03",
+		Figure = "figure_rf_skeleton_heavy",
 		StartingResourceMin = 205 // Vanilla is 205 in "UndeadArmy" party
 	},
 	{
 		ID = "Unit.RF.SkeletonHeavyBodyguard",
 		Troop = "SkeletonHeavyBodyguard",
-		Figure = "figure_skeleton_03"
+		Figure = "figure_rf_skeleton_heavy"
 	},
 	{
 		ID = "Unit.RF.Vampire",
@@ -55,13 +55,13 @@ local units = [
 	{
 		ID = "Unit.RF.RF_SkeletonHeavyElite",
 		Troop = "RF_SkeletonHeavyElite",
-		Figure = "figure_rf_skeleton_heavy_elite",
+		Figure = "figure_skeleton_03",
 		StartingResourceMin = 250
 	},
 	{
 		ID = "Unit.RF.RF_SkeletonHeavyEliteBodyguard",
 		Troop = "RF_SkeletonHeavyEliteBodyguard",
-		Figure = "figure_rf_skeleton_heavy_lesser",
+		Figure = "figure_skeleton_03",
 		StartingResourceMin = 250
 	},
 	{
