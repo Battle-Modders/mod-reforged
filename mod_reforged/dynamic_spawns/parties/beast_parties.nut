@@ -351,7 +351,7 @@ local parties = [
 
 		function onBeforeSpawnStart()
 		{
-			this.getSpawnable("UnitBlock.RF.Spider").HardMax = 0;
+			this.getSpawnable("Spiders").HardMax = 0;
 		}
 	},
 	{
