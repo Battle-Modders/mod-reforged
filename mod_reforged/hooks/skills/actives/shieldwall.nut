@@ -13,8 +13,10 @@
 		return ret;
 	}}.getTooltip;
 
-	q.onAfterUpdate = @() { function onAfterUpdate( _properties )
+	q.onAfterUpdate = @(__original) { function onAfterUpdate( _properties )
 	{
+		__original(_properties);
+
 		// Part of perk_rf_shield_sergeant functionality
 		local actor = this.getContainer().getActor();
 		if (actor.isPlacedOnMap())
