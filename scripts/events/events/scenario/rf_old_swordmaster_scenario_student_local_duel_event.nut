@@ -211,11 +211,12 @@ this.rf_old_swordmaster_scenario_student_local_duel_event <- ::inherit("scripts/
 
 					if (_event.canHaveRandomBros(bro, _event.m.Partner))
 					{
+						local candidate = bro;
 						this.Options.push({
-							Text = "I need you to avenge us, " + bro.getName() + ".",
+							Text = "I need you to avenge us, " + candidate.getName() + ".",
 							function getResult( _event )
 							{
-								_event.m.Champion = bro;
+								_event.m.Champion = candidate;
 								_event.setupRandomBros();
 								_event.startCombat(_event);
 								return 0;
