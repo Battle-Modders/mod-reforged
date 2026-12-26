@@ -80,7 +80,7 @@
 			"misc.glowing_resin",
 			"misc.heart_of_the_forest"
 		]
-		for (local i = ret.len() - 1; i > 0; i--)
+		for (local i = ret.len() - 1; i >= 0; i--)
 		{
 			if (itemsToChange.find(ret[i].getID()) != null)
 			{

@@ -72,7 +72,7 @@
 		local ret = __original(_killer, _loot);
 
 		// We implement our own drop rate for jade brooches, so we delete any that was spawned by vanilla
-		for (local i = ret.len() - 1; i > 0; i--)
+		for (local i = ret.len() - 1; i >= 0; i--)
 		{
 			if (ret[i].getID() == "misc.jade_broche")
 			{
