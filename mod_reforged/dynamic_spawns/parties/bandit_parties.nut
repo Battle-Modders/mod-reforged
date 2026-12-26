@@ -271,4 +271,5 @@ foreach(partyDef in parties)
 
 // As a fall-back we implement the vanilla "BanditMarauders" party as a copy of BanditRaiders
 // Because of our hook in world_scaling, this should never naturally occur
-::Reforged.Spawns.Parties["BanditMarauders"] <- ::Reforged.Spawns.Parties["BanditRaiders"];
+::Reforged.Spawns.Parties["BanditMarauders"] <- clone ::Reforged.Spawns.Parties["BanditRaiders"];
+::Reforged.Spawns.Parties["BanditMarauders"].ID = "BanditMarauders";
