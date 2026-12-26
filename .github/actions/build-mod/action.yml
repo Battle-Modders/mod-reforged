@@ -1,0 +1,69 @@
+name: 'Build Mod'
+description: 'Builds the core and/or assets zip with BBBuilder. Fails on Squirrel syntax errors and broken brushes.'
+inputs:
+  mod_path:
+    description: 'Path to the mod checkout. The zips are created in it.'
+    required: true
+  core_zip:
+    description: 'Name of the core zip without .zip (empty = do not build it)'
+    required: false
+  assets_zip:
+    description: 'Name of the assets zip without .zip (empty = do not build it)'
+    required: false
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up BBBuilder
+      shell: pwsh
+      env:
+        # When updating the version, also update the checksum (shown next to the file on the BBBuilder release page)
+        VERSION: 1.6.3
+        SHA256: 1987da962a1776678304ec6fc686ef18cebacee0860550cd6a18ce54217ff0d2
+        MOD_PATH: ${{ inputs.mod_path }}
+      run: |
+        $zip = Join-Path $env:RUNNER_TEMP 'BBBuilder.zip'
+        $builder = Join-Path $env:RUNNER_TEMP 'BBBuilder'
+        $gamePath = Join-Path $env:RUNNER_TEMP 'game_data'
+
+        Invoke-WebRequest "https://github.com/TaroEld/BBbuilder/releases/download/$env:VERSION/BBBuilder.zip" -OutFile $zip -MaximumRetryCount 3 -RetryIntervalSec 5
+        $hash = (Get-FileHash $zip -Algorithm SHA256).Hash
+        if ($hash -ne $env:SHA256) { throw "BBBuilder $env:VERSION has the checksum $hash, expected $env:SHA256." }
+        Expand-Archive $zip $builder -Force
+
+        # BBBuilder needs a game data folder in its config
+        New-Item -ItemType Directory -Force $gamePath | Out-Null
+        @{
+          GamePath = $gamePath
+          ModPath = Split-Path (Resolve-Path $env:MOD_PATH)
+          FoldersArray = @()
+          MoveZip = $false
+          UseSteam = $false
+          Verbose = $false
+          SetPath = $false
+          LogTime = $true
+        } | ConvertTo-Json | Set-Content (Join-Path $builder 'tools/config.json')
+
+    - name: Build Zips
+      shell: pwsh
+      env:
+        DOTNET_ROLL_FORWARD: Major # BBBuilder targets an older .NET than the runner has
+        ACTION_PATH: ${{ github.action_path }}
+        MOD_PATH: ${{ inputs.mod_path }}
+        CORE_ZIP: ${{ inputs.core_zip }}
+        ASSETS_ZIP: ${{ inputs.assets_zip }}
+      run: |
+        Import-Module (Join-Path $env:ACTION_PATH 'ModParts.psm1')
+        $modPath = (Resolve-Path $env:MOD_PATH).Path
+        $builder = Join-Path $env:RUNNER_TEMP 'BBBuilder/BBBuilder.exe'
+
+        $zips = [ordered]@{ Core = $env:CORE_ZIP; Assets = $env:ASSETS_ZIP }
+        foreach ($part in $zips.Keys) {
+          $name = $zips[$part]
+          if (-not $name) { continue }
+          Write-Host "Building $part ($name.zip)"
+          $zipArguments = Get-ZipArguments $modPath $part
+          & $builder build $modPath -rebuild @zipArguments -zipname $name
+          if ($LASTEXITCODE) { throw "BBBuilder failed to build $part (exit code $LASTEXITCODE)." }
+          if (-not (Test-Path -LiteralPath (Join-Path $modPath "$name.zip"))) { throw "BBBuilder did not create $name.zip." }
+        }

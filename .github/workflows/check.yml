@@ -1,0 +1,73 @@
+# Builds the mod for PRs and pushes to development. BBBuilder fails on Squirrel syntax errors and broken brushes.
+# The zips can be downloaded from the run's page for 7 days.
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [development]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A new push to a PR cancels its outdated run. Pushes to development are all checked.
+  group: check-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7 # for a PR this is the result of merging it
+        with:
+          path: mod_reforged
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Choose Zips
+        id: zips
+        shell: pwsh
+        working-directory: mod_reforged
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          Import-Module ./.github/actions/build-mod/ModParts.psm1
+
+          # Core is always built, since that already checks all scripts and brushes.
+          # The assets zip is large, so it is only built if it changed, or if that can't be determined.
+          $assets = $true
+          $base = switch ($env:EVENT) {
+            'pull_request' { 'HEAD^1' }
+            'push' { $env:BEFORE }
+          }
+          if ($base) {
+            if ($env:EVENT -eq 'push') { git fetch --quiet --depth=1 origin $base }
+            git rev-parse --quiet --verify "$base^{commit}" | Out-Null
+            if ($LASTEXITCODE -eq 0) { $assets = (Get-ChangedParts (Get-ChangedFiles $base HEAD)).Assets }
+          }
+
+          $suffix = $env:PR ? "pr$env:PR" : (git rev-parse --short=7 HEAD)
+          "core=mod_reforged_core-$suffix" >> $env:GITHUB_OUTPUT
+          if ($assets) { "assets=mod_reforged_assets-$suffix" >> $env:GITHUB_OUTPUT }
+          exit 0
+
+      - name: Build
+        uses: ./mod_reforged/.github/actions/build-mod
+        with:
+          mod_path: mod_reforged
+          core_zip: ${{ steps.zips.outputs.core }}
+          assets_zip: ${{ steps.zips.outputs.assets }}
+
+      - name: Upload Zips
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.zips.outputs.core }}
+          path: mod_reforged/mod_reforged_*.zip
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0 # they are already compressed
