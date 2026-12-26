@@ -46,24 +46,13 @@ runs:
         $msgs = if ($base) { git log "$base..HEAD" --pretty=format:"%H|%B%x1F" --reverse } else { git log HEAD --pretty=format:"%H|%B%x1F" --reverse }
         if ($msgs -is [array]) { $msgs = $msgs -join "`n" }
 
-        # Pre-fetch PR mapping to avoid rate limits (maps commit SHA -> PR number)
-        $prMap = @{}
-        if (![string]::IsNullOrWhiteSpace($msgs)) {
-            $prListData = gh pr list --state merged --limit 100 --json number,mergeCommitSha,commits 2>$null | ConvertFrom-Json
-            if ($prListData) {
-                foreach ($pr in $prListData) {
-                    if ($pr.mergeCommitSha) { $prMap[$pr.mergeCommitSha] = $pr.number }
-                    if ($pr.commits) {
-                        foreach ($c in $pr.commits) { $prMap[$c.oid] = $pr.number }
-                    }
-                }
-            }
-        }
-
         function Get-Ref($sha, $header) {
             $pr = if ($header -match '\(#(?<num>\d+)\)\s*$') { $Matches['num'] }
-            elseif ($prMap.ContainsKey($sha)) { $prMap[$sha] }
-            else { $val = (gh api "repos/$env:GITHUB_REPOSITORY/commits/$sha/pulls" --jq '.[0].number' 2>$null); if ($val) { [string]$val } else { $null } }
+            else {
+                $number = gh api "repos/$env:GITHUB_REPOSITORY/commits/$sha/pulls" --jq '[.[] | select(.merged_at and .base.repo.full_name == env.GITHUB_REPOSITORY)][0].number // empty'
+                if ($LASTEXITCODE) { Write-Warning "Could not look up the PR of $sha, using the commit instead."; $global:LASTEXITCODE = 0 }
+                else { $number }
+            }
             if ($pr) { "(#$pr)" } else { "[$($sha.Substring(0,7))]" }
         }
 
