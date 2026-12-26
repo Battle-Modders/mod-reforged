@@ -8,7 +8,7 @@ this.rf_between_the_eyes_effect <- ::inherit("scripts/skills/skill", {
 		this.m.ID = "effects.rf_between_the_eyes";
 		this.m.Name = "Between the Eyes";
 		this.m.Description = "This character is prepared to land his next attack right between the target\'s eyes.";
-		this.m.Icon = "ui/perks//perk_rf_between_the_eyes.png";
+		this.m.Icon = "ui/perks/perk_rf_between_the_eyes.png";
 		this.m.Overlay = "rf_between_the_eyes_effect";
 		this.m.Type = ::Const.SkillType.StatusEffect;
 		this.m.IsRemovedAfterBattle = true;
