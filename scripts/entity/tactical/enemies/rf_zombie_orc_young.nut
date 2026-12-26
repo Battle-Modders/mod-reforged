@@ -36,6 +36,7 @@ this.rf_zombie_orc_young <- ::inherit("scripts/entity/tactical/enemies/rf_zombie
 		this.rf_zombie_orc.onInit();
 		local b = this.m.BaseProperties;
 		b.setValues(::Const.Tactical.Actor.RF_ZombieOrcYoung);
+		b.Reach = ::Reforged.Reach.Default.Orc;
 		this.m.ActionPoints = b.ActionPoints;
 		this.m.Hitpoints = b.Hitpoints;
 		this.m.CurrentProperties = clone b;
