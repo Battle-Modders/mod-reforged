@@ -1,3 +1,7 @@
+# Builds development as the rolling prerelease dev-latest, whenever something in the zips changed.
+# The logic is in .github/scripts. To test it from a branch, start it by hand with the release dev-test:
+# that one stays a draft and isn't announced. Delete the draft and its tag afterwards.
+# All jobs take the scripts from the workflow's own commit, not from development.
 name: Build Rolling Development Release
 
 on:
@@ -10,500 +14,219 @@ on:
         description: 'Use AI to rephrase the changelog'
         type: boolean
         default: true
-        required: false
       include_diffs:
         description: 'Include code diffs in AI context for better summaries'
         type: boolean
         default: true
-        required: false
+      dry_run:
+        description: 'Only build, publish nothing (always on for dev-latest outside of development)'
+        type: boolean
+        default: false
+      release:
+        description: 'Release to update. dev-test is for testing and stays a draft'
+        type: choice
+        options: [dev-latest, dev-test]
+        default: dev-latest
+      commit:
+        description: 'Test only: SHA to build instead of the newest commit of development'
+        type: string
+      fail_at:
+        description: 'Test only: fail on purpose'
+        type: choice
+        options: [never, before text edit, after text edit]
+        default: never
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: dev-build-${{ github.ref }}
-  cancel-in-progress: true
+  group: dev-build
+  cancel-in-progress: false # an interrupted run would have to be finished by the next one
+
+env:
+  RELEASE: ${{ inputs.release || 'dev-latest' }}
+  DRY_RUN: ${{ inputs.dry_run || (github.ref != 'refs/heads/development' && inputs.release != 'dev-test') }}
 
 jobs:
-  build-dev:
-    runs-on: windows-latest
-
-    # Using an environment allows you to restrict secret access to specific branches (e.g., development)
-    # and requires approval for secrets to be used if you configure it in Repo Settings.
-    # environment:
-    #   name: Rolling Release
-    #   url: https://github.com/${{ github.repository }}/releases/tag/dev-latest
-
-    env:
-      IS_AI_REPHRASE_ACTIVE: ${{ github.event_name != 'workflow_dispatch' || inputs.ai_rephrase }}
-      IS_INCLUDE_DIFFS_ACTIVE: ${{ github.event_name != 'workflow_dispatch' || (inputs.include_diffs && inputs.ai_rephrase) }}
-
+  detect:
+    name: Detect Changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # drafts are invisible without it
+    outputs:
+      action: ${{ steps.plan.outputs.action }}
+      commit: ${{ steps.plan.outputs.commit }}
+      core_zip: ${{ steps.plan.outputs.core_zip }}
+      assets_zip: ${{ steps.plan.outputs.assets_zip }}
+      dry_run: ${{ env.DRY_RUN }}
     steps:
-      # ------------------------------------------------------------
-      # 1. Checkout directly into mod folder
-      # ------------------------------------------------------------
-      - name: Checkout repository
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
-          ref: development
-          path: mod_reforged
+          ref: ${{ github.workflow_sha }}
           fetch-depth: 0
+          sparse-checkout: .github # the mod files are read from the git history
+          persist-credentials: false
 
-      # ------------------------------------------------------------
-      # 3. Detect Changes & Determine Base
-      # ------------------------------------------------------------
-      - name: Detect Changes
-        id: check
+      - name: Plan
+        id: plan
         shell: pwsh
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        working-directory: ${{ github.workspace }}\mod_reforged
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ inputs.commit }}
         run: |
-          Import-Module ./.github/actions/build-mod/ModParts.psm1
-
-          # Ensure tags are available for comparison
-          git fetch --tags --force
-
-          # Determine comparison base: dev-latest tag if it exists AND is newer than the latest stable tag
-          $latestStableTag = Get-LatestStableTag -MergedInto HEAD
-          $devLatestExists = (git rev-parse --verify refs/tags/dev-latest 2>$null) -ne $null
-          $hasDevLatest = $false
-
-          # If we are exactly at a stable release and dev-latest exists, it is redundant.
-          if ($latestStableTag -and $devLatestExists -and (git rev-list "$latestStableTag..HEAD" --count) -eq 0) {
-              Write-Host "HEAD is at stable release $latestStableTag. Deleting redundant dev-latest release."
-              gh release delete dev-latest --yes --cleanup-tag 2>$null
-              "skip=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-              return
+          Import-Module ./.github/scripts/release-tools.psm1
+          $commit = 'origin/development'
+          if ($env:COMMIT) {
+            if ($env:RELEASE -eq 'dev-latest' -and $env:DRY_RUN -ne 'true') { throw 'A commit can only be chosen for dev-test or a dry run.' }
+            if ($env:COMMIT -notmatch '^[0-9a-f]{7,40}$') { throw "$env:COMMIT is not a commit SHA." }
+            $commit = $env:COMMIT
           }
+          # All jobs use this commit, even if something is pushed in the meantime
+          $sha = Get-CommitSha $commit
+          if (-not $sha) { throw "Could not find the commit $commit." }
+          $plan = Get-DevPlan -Repo $env:GITHUB_REPOSITORY -AssetsRepo "$env:GITHUB_REPOSITORY_OWNER/mod_reforged_assets" -Tag $env:RELEASE -Commit $sha
+          Save-Plan $plan plan.json
 
-          if ($devLatestExists) {
-              if ($latestStableTag) {
-                  # Check if dev-latest is an ancestor of the latest stable tag.
-                  # If exit code is 0, dev-latest is older than or equal to stable.
-                  git merge-base --is-ancestor refs/tags/dev-latest $latestStableTag 2>$null
-                  if ($LASTEXITCODE -ne 0) { $hasDevLatest = $true }
-              } else {
-                  $hasDevLatest = $true
-              }
-          }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: plan
+          path: plan.json
+          retention-days: 7
 
-          $compareBase = if ($hasDevLatest) { "refs/tags/dev-latest" } else { $latestStableTag }
+  build:
+    name: Build
+    needs: detect
+    if: needs.detect.outputs.action == 'build'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: tools
+          sparse-checkout: .github
+          persist-credentials: false
 
-          $coreChanged = $true
-          $assetsChanged = $true
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.detect.outputs.commit }}
+          path: mod_reforged
+          persist-credentials: false
 
-          if ($compareBase) {
-            Write-Host "Comparing changes against: $compareBase"
-            $changed = Get-ChangedParts (Get-ChangedFiles $compareBase HEAD)
-            $coreChanged = $changed.Core
-            $assetsChanged = $changed.Assets
-          }
+      - uses: actions/download-artifact@v8
+        with:
+          name: plan
 
-          if (-not $coreChanged -and -not $assetsChanged) {
-            Write-Host "No relevant changes detected. Skipping build."
-            "skip=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-            return
-          }
-
-          "compare_base=$compareBase" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "has_dev_latest=$($hasDevLatest.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "core_changed=$($coreChanged.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "assets_changed=$($assetsChanged.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "latest_stable_tag=$latestStableTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          # Use the checked-out development HEAD, not GITHUB_SHA (the commit that triggered the run, which can be on another branch)
-          $headSha = git rev-parse HEAD
-          "head_sha=$headSha" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "short_sha=$($headSha.Substring(0,7))" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-
-      # ------------------------------------------------------------
-      # 4. Compute Version Numbers
-      # ------------------------------------------------------------
-      - name: Compute Versions
-        id: versions
-        if: steps.check.outputs.skip != 'true'
+      - name: Set Versions
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        working-directory: ${{ github.workspace }}\mod_reforged
         run: |
-          $coreFile = "scripts/!mods_preload/mod_reforged.nut"
-          $assetsFile = "scripts/!mods_preload/mod_reforged_assets/mod_reforged_assets_registration.nut"
+          Import-Module ./tools/.github/scripts/release-tools.psm1
+          Set-DevVersions mod_reforged (Read-Plan plan.json)
 
-          $coreDevNum = 1
-          $assetsDevNum = 1
-          $coreExistingFull = ""
-          $assetsExistingFull = ""
-          $sha = "${{ steps.check.outputs.short_sha }}"
-          $coreChanged = "${{ steps.check.outputs.core_changed }}" -eq "true"
-          $assetsChanged = "${{ steps.check.outputs.assets_changed }}" -eq "true"
-
-          if ("${{ steps.check.outputs.has_dev_latest }}" -eq "true") {
-              $existingNames = gh release view dev-latest --json assets --jq '.assets[].name' 2>$null
-              if ($existingNames) {
-                  foreach ($name in $existingNames) {
-                      if ($name -match "mod_reforged_core-(.+)\.zip") {
-                          $coreExistingFull = $Matches[1]
-                          if ($coreExistingFull -match "-dev\.(\d+)") { $coreDevNum = [int]$Matches[1] }
-                          if ($coreChanged) { $coreDevNum++ }
-                      }
-                      if ($name -match "mod_reforged_assets-(.+)\.zip") {
-                          $assetsExistingFull = $Matches[1]
-                          if ($assetsExistingFull -match "-dev\.(\d+)") { $assetsDevNum = [int]$Matches[1] }
-                          if ($assetsChanged) { $assetsDevNum++ }
-                      }
-                  }
-              }
-          }
-
-          function Get-TargetVersion($filePath, $isChanged, $devNum, $existingFull) {
-            $content = Get-Content $filePath -Raw
-            $match = [regex]::Match($content, 'Version\s*=\s*"([^"]+)"')
-            if (-not $match.Success) { throw "Version not found in $filePath" }
-            $repoVersion = $match.Groups[1].Value
-            if (-not $isChanged) {
-              $ver = if ($existingFull) { $existingFull } else { $repoVersion }
-              $req = $ver -replace '\+.*$' # without the commit SHA
-              return @{ Full = $ver; Req = $req }
-            }
-            $v = $repoVersion.Split('.')
-            if ($v.Length -ne 3) { throw "Invalid semantic version in $filePath" }
-            $major, $minor, $patch = [int]$v[0], [int]$v[1], [int]$v[2]
-            $base = "$major.$minor.$($patch + 1)-dev.$devNum"
-            return @{ Full = "$base+$sha"; Req = $base }
-          }
-
-          $coreDev = Get-TargetVersion $coreFile $coreChanged $coreDevNum $coreExistingFull
-          $assetsDev = Get-TargetVersion $assetsFile $assetsChanged $assetsDevNum $assetsExistingFull
-
-          "core_version=$($coreDev.Full)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "core_req=$($coreDev.Req)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "assets_version=$($assetsDev.Full)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "assets_req=$($assetsDev.Req)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "core_zip=mod_reforged_core-$($coreDev.Full)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "assets_zip=mod_reforged_assets-$($assetsDev.Full)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-
-      # ------------------------------------------------------------
-      # 8. Update Version Files
-      # ------------------------------------------------------------
-      - name: Update Files
-        if: steps.check.outputs.skip != 'true'
-        shell: pwsh
-        working-directory: ${{ github.workspace }}\mod_reforged
-        run: |
-          $coreFile = "scripts/!mods_preload/mod_reforged.nut"
-          $assetsFile = "scripts/!mods_preload/mod_reforged_assets/mod_reforged_assets_registration.nut"
-          if ("${{ steps.check.outputs.core_changed }}" -eq "true") {
-            $c = Get-Content $coreFile -Raw
-            $c = [regex]::Replace($c, 'Version\s*=\s*"([^"]+)"', "Version = `"${{ steps.versions.outputs.core_version }}`"")
-            $c = [regex]::Replace($c, '("mod_reforged_assets\s*(?:>=|>|==)?\s*)[^"]+"', "`${1}${{ steps.versions.outputs.assets_req }}`"")
-            Set-Content $coreFile $c -Encoding UTF8
-          }
-          if ("${{ steps.check.outputs.assets_changed }}" -eq "true") {
-            $c = Get-Content $assetsFile -Raw
-            $c = [regex]::Replace($c, 'Version\s*=\s*"([^"]+)"', "Version = `"${{ steps.versions.outputs.assets_version }}`"")
-            $c = [regex]::Replace($c, '"mod_reforged"', "`"mod_reforged >= ${{ steps.versions.outputs.core_req }}`"")
-            Set-Content $assetsFile $c -Encoding UTF8
-          }
-
-      # ------------------------------------------------------------
-      # 9. Build mod
-      # ------------------------------------------------------------
-      - name: Build Mod
-        if: steps.check.outputs.skip != 'true'
-        uses: ./mod_reforged/.github/actions/build-mod
+      - name: Build
+        uses: ./tools/.github/actions/build-mod
         with:
           mod_path: mod_reforged
-          core_zip: ${{ steps.check.outputs.core_changed == 'true' && steps.versions.outputs.core_zip || '' }}
-          assets_zip: ${{ steps.check.outputs.assets_changed == 'true' && steps.versions.outputs.assets_zip || '' }}
+          core_zip: ${{ needs.detect.outputs.core_zip }}
+          assets_zip: ${{ needs.detect.outputs.assets_zip }}
 
-      # ------------------------------------------------------------
-      # 5. Generate Technical Changelog
-      # ------------------------------------------------------------
-      - name: Generate Tech Notes
-        id: tech_notes
-        if: steps.check.outputs.skip != 'true'
-        uses: ./mod_reforged/.github/actions/generate-changelog
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/upload-artifact@v7
         with:
-          base_tag: ${{ steps.check.outputs.compare_base }}
-          include_diffs: ${{ env.IS_INCLUDE_DIFFS_ACTIVE == 'true' }}
-          working_directory: mod_reforged
+          name: zips
+          path: mod_reforged/mod_reforged_*.zip
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0 # they are already compressed
 
-      # ------------------------------------------------------------
-      # 6. AI Rephrase Notes
-      # ------------------------------------------------------------
-      - name: AI Rephrase
-        id: ai
-        if: steps.check.outputs.skip != 'true' && env.IS_AI_REPHRASE_ACTIVE == 'true'
-        uses: ./mod_reforged/.github/actions/ai-rephrase
+  notes:
+    name: Write Notes
+    needs: detect
+    if: needs.detect.outputs.action == 'build'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
         with:
-          items_file: ${{ steps.tech_notes.outputs.items_file }}
-          api_key: ${{ secrets.GEMINI_API_KEY }}
-          system_instructions: ${{ vars.AI_SYSTEM_INSTRUCTIONS_RELEASE_NOTES }}
-          models: ${{ vars.GEMINI_TEXT_MODELS }}
+          ref: ${{ github.workflow_sha }}
+          fetch-depth: 0
+          sparse-checkout: .github
+          persist-credentials: false
 
-      # ------------------------------------------------------------
-      # 7. Assemble Release Body
-      # ------------------------------------------------------------
-      - name: Assemble Release Body
-        id: body
-        if: steps.check.outputs.skip != 'true'
+      - uses: actions/download-artifact@v8
+        with:
+          name: plan
+
+      - name: Write Notes
         shell: pwsh
-        working-directory: ${{ github.workspace }}\mod_reforged
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          AI_FRIENDLY_WITH_SHA: ${{ steps.ai.outputs.friendly_with_sha }}
-          TECH_FEATS: ${{ steps.tech_notes.outputs.feats_fixes }}
-          TECH_OTHERS: ${{ steps.tech_notes.outputs.others }}
+          GH_TOKEN: ${{ github.token }}
+          USE_AI: ${{ github.event_name != 'workflow_dispatch' || inputs.ai_rephrase }}
+          INCLUDE_DIFFS: ${{ github.event_name != 'workflow_dispatch' || inputs.include_diffs }}
+          API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          INSTRUCTIONS: ${{ vars.AI_SYSTEM_INSTRUCTIONS_RELEASE_NOTES }}
+          MODELS: ${{ vars.GEMINI_TEXT_MODELS }}
         run: |
-          function Get-MarkdownSection($text, $header) {
-              if ($text -match "(?msi)$header\s*\r?\n(?<content>.*?)(?=\r?\n###|\z)") { return $Matches['content'].Trim() }
-              return ""
+          Import-Module ./.github/scripts/release-tools.psm1, ./.github/scripts/release-page.psm1, ./.github/scripts/release-notes.psm1
+          $plan = Read-Plan plan.json
+          $options = @{
+            Repo = $env:GITHUB_REPOSITORY
+            UseAi = $env:USE_AI -eq 'true'
+            IncludeDiffs = $env:INCLUDE_DIFFS -eq 'true'
+            ApiKey = $env:API_KEY
+            Instructions = $env:INSTRUCTIONS
+            Models = $env:MODELS.Split(',').Trim()
           }
-          $hasDevLatest = "${{ steps.check.outputs.has_dev_latest }}" -eq "true"
-          $existingBody = ""
-          if ($hasDevLatest) {
-              $existingBody = (gh release view dev-latest --json body --jq '.body' --repo ${{ github.repository }} 2>$null) -join "`n"
-          }
-          $oldFeatures = ""; $oldFixes = ""; $oldOthers = ""
-          if ($existingBody -match "(?ms)## (?:Total Changes|All Project Changes).*?\r?\n(?<totalContent>.*)") {
-              $totalContent = $Matches['totalContent']
-              $oldFeatures = Get-MarkdownSection $totalContent "### FEATURES"
-              $oldFixes = Get-MarkdownSection $totalContent "### FIXES"
-              $oldOthers = Get-MarkdownSection $totalContent "### OTHER"
-          }
+          $notes = New-Notes -Commits @(Get-NoteCommits $plan.base $plan.commit) @options
+          ConvertTo-Json $notes | Set-Content notes.json
+          # A preview. The publish job reads the page again, in case it is edited in the meantime.
+          Format-DevPage $plan $notes $plan.earlier | Add-Content $env:GITHUB_STEP_SUMMARY
 
-          $aiNotice = if ($env:IS_AI_REPHRASE_ACTIVE -eq "true") { "*Some or all of these notes were generated with the help of AI.*`n`n" } else { "" }
-          $newFriendly = if ($env:IS_AI_REPHRASE_ACTIVE -eq "true") { $env:AI_FRIENDLY_WITH_SHA } else { "$($env:TECH_FEATS)`n$($env:TECH_OTHERS)" }
-
-          $newFeatures = Get-MarkdownSection $newFriendly "### FEATURES"
-          $newFixes = Get-MarkdownSection $newFriendly "### FIXES"
-          $newOthers = Get-MarkdownSection $newFriendly "### OTHER"
-
-          $mergedFeatures = ($oldFeatures + "`n" + $newFeatures).Trim()
-          $mergedFixes = ($oldFixes + "`n" + $newFixes).Trim()
-          $mergedOthers = ($oldOthers + "`n" + $newOthers).Trim()
-
-          $latestStableTag = "${{ steps.check.outputs.latest_stable_tag }}"
-          $totalTitle = if ($latestStableTag) { "Total Changes (Since $latestStableTag)" } else { "All Project Changes" }
-          $releaseNotes = "$aiNotice## New Changes (Since last build)`n$newFriendly`n---`n## $totalTitle"
-          if ($mergedFeatures) { $releaseNotes += "`n### FEATURES`n$mergedFeatures" }
-          if ($mergedFixes) { $releaseNotes += "`n### FIXES`n$mergedFixes" }
-          if ($mergedOthers) { $releaseNotes += "`n### OTHER`n$mergedOthers" }
-
-          $releaseDelimiter = [guid]::NewGuid().ToString()
-          $friendlyDelimiter = [guid]::NewGuid().ToString()
-
-          "release_notes<<$releaseDelimiter" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          $releaseNotes.Trim() | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "$releaseDelimiter" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-
-          "new_friendly<<$friendlyDelimiter" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          $newFriendly.Trim() | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "$friendlyDelimiter" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-
-      # ------------------------------------------------------------
-      # 12. Remove old assets from rolling release
-      # ------------------------------------------------------------
-      - name: Clean old release assets
-        if: steps.check.outputs.skip != 'true'
-        id: clean
-        uses: actions/github-script@v9
+      - uses: actions/upload-artifact@v7
         with:
-          script: |
-            const tag = "dev-latest";
-            const updateCore = "${{ steps.check.outputs.core_changed }}" === "true";
-            const updateAssets = "${{ steps.check.outputs.assets_changed }}" === "true";
+          name: notes
+          path: notes.json
+          retention-days: 7
 
-            let existingCore = "";
-            let existingAssets = "";
-            let coreVer = "${{ steps.versions.outputs.core_version }}";
-            let assetsVer = "${{ steps.versions.outputs.assets_version }}";
+  publish:
+    name: Publish
+    needs: [detect, build, notes]
+    # The other two are skipped if there is only something to clean up
+    if: ${{ !cancelled() && !failure() && needs.detect.outputs.action != 'none' && needs.detect.outputs.dry_run != 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          sparse-checkout: .github
+          persist-credentials: false
 
-            try {
-              const release = await github.rest.repos.getReleaseByTag({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                tag
-              });
+      - uses: actions/download-artifact@v8
+        with:
+          name: plan
+          path: artifacts/plan
 
-              for (const asset of release.data.assets) {
-                if (asset.name.startsWith("mod_reforged_core")) {
-                  if (updateCore) {
-                    await github.rest.repos.deleteReleaseAsset({ owner: context.repo.owner, repo: context.repo.repo, asset_id: asset.id });
-                  } else {
-                    existingCore = asset.name;
-                    const m = asset.name.match(/mod_reforged_core-(.*)\.zip/);
-                    if (m) coreVer = m[1];
-                  }
-                } else if (asset.name.startsWith("mod_reforged_assets")) {
-                  if (updateAssets) {
-                    await github.rest.repos.deleteReleaseAsset({ owner: context.repo.owner, repo: context.repo.repo, asset_id: asset.id });
-                  } else {
-                    existingAssets = asset.name;
-                    const m = asset.name.match(/mod_reforged_assets-(.*)\.zip/);
-                    if (m) assetsVer = m[1];
-                  }
-                }
-              }
-            } catch (e) {
-              core.info("No existing dev-latest release found to clean up. Proceeding to fetch fallbacks.");
-            }
+      - uses: actions/download-artifact@v8 # each artifact gets its own folder, but only if there are several
+        if: needs.detect.outputs.action == 'build'
+        with:
+          path: artifacts
 
-            core.setOutput("existing_core", existingCore);
-            core.setOutput("existing_assets", existingAssets);
-            core.setOutput("core_ver", coreVer);
-            core.setOutput("assets_ver", assetsVer);
-
-            // Fetch Stable Fallbacks
-            try {
-              const stableCore = await github.rest.repos.getLatestRelease({
-                owner: context.repo.owner,
-                repo: context.repo.repo
-              });
-              const asset = stableCore.data.assets.find(a => a.name.toLowerCase().includes("core") && a.name.endsWith(".zip"));
-              if (asset) core.setOutput("stable_core_url", asset.browser_download_url);
-            } catch (e) { core.info("Stable Core fallback not found in ${context.repo.repo}."); }
-
-            try {
-              const stableAssets = await github.rest.repos.getLatestRelease({
-                owner: context.repo.owner,
-                repo: 'mod_reforged_assets'
-              });
-              const asset = stableAssets.data.assets.find(a => a.name.toLowerCase().includes("assets") && a.name.endsWith(".zip"));
-              if (asset) core.setOutput("stable_assets_url", asset.browser_download_url);
-            } catch (e) { core.info("Stable Assets fallback not found in mod_reforged_assets."); }
-
-      - name: Update dev-latest tag
-        if: success() && steps.check.outputs.skip != 'true'
+      - name: Publish
         shell: pwsh
-        working-directory: ${{ github.workspace }}\mod_reforged
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FAIL_AT: ${{ inputs.fail_at != 'never' && inputs.fail_at || '' }}
         run: |
-          git config user.name "github-actions"
-          git config user.email "github-actions@github.com"
+          Import-Module ./.github/scripts/release-tools.psm1
+          $plan = Read-Plan artifacts/plan/plan.json
+          $notes = if ($plan.action -eq 'build') { Read-Plan artifacts/notes/notes.json }
+          Publish-DevRelease -Repo $env:GITHUB_REPOSITORY -Plan $plan -NewNotes $notes -ZipFolder artifacts/zips -FailAt $env:FAIL_AT
 
-          $headSha = "${{ steps.check.outputs.head_sha }}"
-          Write-Host "Moving dev-latest to $headSha"
-          git tag -f dev-latest $headSha
-          git push origin dev-latest --force
-
-      # 13. Publish rolling dev release
-      # ------------------------------------------------------------
-      - name: Publish dev release
-        if: steps.check.outputs.skip != 'true'
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: dev-latest
-          name: Rolling Development Build
-          prerelease: true
-          make_latest: false
-          body: |
-            Automatically generated
-
-            Core Version: ${{ steps.clean.outputs.core_ver }}
-            Assets Version: ${{ steps.clean.outputs.assets_ver }}
-            Commit: ${{ steps.check.outputs.short_sha }}
-
-            ${{ steps.body.outputs.release_notes }}
-
-          files: |
-            mod_reforged/mod_reforged_*.zip
-
-      # ------------------------------------------------------------
-      # 14. Notify Discord via Webhook
-      # ------------------------------------------------------------
       - name: Notify Discord
-        if: steps.check.outputs.skip != 'true'
+        if: needs.detect.outputs.action == 'build' && env.RELEASE == 'dev-latest'
         shell: pwsh
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL_DEV_BUILDS }}
-          CORE_VER: ${{ steps.clean.outputs.core_ver }}
-          ASSETS_VER: ${{ steps.clean.outputs.assets_ver }}
-          REPO: ${{ github.repository }}
-          CORE_CHANGED: ${{ steps.check.outputs.core_changed }}
-          ASSETS_CHANGED: ${{ steps.check.outputs.assets_changed }}
-          NEW_NOTES: ${{ steps.body.outputs.new_friendly }}
-          CORE_ZIP: ${{ steps.versions.outputs.core_zip }}
-          ASSETS_ZIP: ${{ steps.versions.outputs.assets_zip }}
-          EXISTING_CORE: ${{ steps.clean.outputs.existing_core }}
-          EXISTING_ASSETS: ${{ steps.clean.outputs.existing_assets }}
-          STABLE_CORE_URL: ${{ steps.clean.outputs.stable_core_url }}
-          STABLE_ASSETS_URL: ${{ steps.clean.outputs.stable_assets_url }}
         run: |
-          $coreChanged = $env:CORE_CHANGED -eq 'true'
-          $assetsChanged = $env:ASSETS_CHANGED -eq 'true'
-
-          # Determine URLs with stable fallbacks
-          $coreUrl = if ($coreChanged) {
-            "https://github.com/$env:REPO/releases/download/dev-latest/$($env:CORE_ZIP).zip"
-          } elseif ($env:EXISTING_CORE) {
-            "https://github.com/$env:REPO/releases/download/dev-latest/$env:EXISTING_CORE"
-          } else {
-            $env:STABLE_CORE_URL
-          }
-
-          $assetsUrl = if ($assetsChanged) {
-            "https://github.com/$env:REPO/releases/download/dev-latest/$($env:ASSETS_ZIP).zip"
-          } elseif ($env:EXISTING_ASSETS) {
-            "https://github.com/$env:REPO/releases/download/dev-latest/$env:EXISTING_ASSETS"
-          } else {
-            $env:STABLE_ASSETS_URL
-          }
-
-          # Labels
-          $coreLabel = if ($coreChanged) { "Core (New)" } else { "Core (Same as last build)" }
-          $assetsLabel = if ($assetsChanged) { "Assets (New)" } else { "Assets (Same as last build)" }
-
-          $downloadLinks = @()
-
-          if ($coreUrl) {
-            $downloadLinks += "- 🔗 **[$coreLabel]($coreUrl)**"
-          }
-
-          if ($assetsUrl) {
-            $downloadLinks += "- 🔗 **[$assetsLabel]($assetsUrl)**"
-          }
-
-          $downloadsStr = $downloadLinks -join "`n"
-          $description = "A new rolling development build has been created.`nDevelopment builds may be unstable.`n"
-          if ($downloadLinks.Count -gt 0) { $description += "### 📥 Downloads`n$downloadsStr`nThese links are only valid until the respective file gets a new version." }
-
-          if ($env:NEW_NOTES) {
-              $notes = $env:NEW_NOTES
-
-              # Remove PR references (e.g., (#123)) and bracketed commit SHAs (e.g., [abc1234])
-              $notes = $notes -creplace '\s*\(#\d+\)', ''
-              $notes = $notes -creplace '\s*\[[0-9a-f]{7,40}\]', ''
-
-              $aiNotice = if ($env:IS_AI_REPHRASE_ACTIVE -eq "true") { "*Some or all of these notes were generated with the help of AI.*`n" } else { "" }
-              $notes = $aiNotice + $notes
-              $max = 3500
-              if ($notes.Length -gt $max) {
-                $cut = $notes.LastIndexOf("`n", $max)
-                if ($cut -lt 0) { $cut = $max }
-                $notes = $notes.Substring(0, $cut) + "`n... [Read More](https://github.com/$env:REPO/releases/tag/dev-latest)"
-              }
-              $description += "`n---`n$notes`n---"
-          }
-
-          $embed = @{
-              title = "🚀 New Reforged Development Build"
-              url = "https://github.com/$env:REPO/releases/tag/dev-latest"
-              description = $description
-              color = 16776960 # Pure yellow color
-              fields = @(
-                @{ name = "Core Version";   value = "``$env:CORE_VER``";   inline = $true },
-                @{ name = "Assets Version"; value = "``$env:ASSETS_VER``"; inline = $true }
-              )
-              footer = @{ text = "Reforged Automated Dev-Build System" }
-          }
-
-          $body = @{
-            content = "<@&1503510049589563622>"
-            embeds = @($embed)
-          }
-
-          $payload = $body | ConvertTo-Json -Depth 10
-          Invoke-RestMethod -Uri $env:DISCORD_WEBHOOK -Method Post -Body $payload -ContentType "application/json"
+          Import-Module ./.github/scripts/release-tools.psm1, ./.github/scripts/release-page.psm1, ./.github/scripts/release-notes.psm1
+          $message = New-DevMessage $env:GITHUB_REPOSITORY (Read-Plan artifacts/plan/plan.json) (Read-Plan artifacts/notes/notes.json)
+          Send-DiscordMessage $env:DISCORD_WEBHOOK $message
