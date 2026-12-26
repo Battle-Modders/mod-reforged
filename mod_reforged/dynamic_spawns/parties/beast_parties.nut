@@ -344,6 +344,11 @@ local parties = [
 			]
 		},
 
+		function getUpgradeChance()
+		{
+			return this.getSpawnable("HexenAndMore").getUpgradeChance();
+		}
+
 		function onBeforeSpawnStart()
 		{
 			this.getSpawnable("UnitBlock.RF.Spider").HardMax = 0;

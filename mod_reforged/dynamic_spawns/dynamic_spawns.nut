@@ -1,6 +1,9 @@
 ::Reforged.QueueBucket.AfterHooks.push(function() {
 	foreach (def in ::Reforged.Spawns.Parties)
 	{
+		if (def.ID in ::Const.World.Spawn && typeof ::Const.World.Spawn[def.ID] == "array" && ::Const.World.Spawn[def.ID].len() != 0)
+			::Const.World.Spawn[def.ID][0] = clone ::Const.World.Spawn[def.ID][0];
+
 		::DynamicSpawns.Public.registerParty(def);
 	}
 

@@ -252,6 +252,10 @@ local parties = [
 	},
 	{
 		ID = "ZombiesOrZombiesAndGhosts",
+		DefaultFigure = "figure_zombie_01",
+		MovementSpeedMult = 0.8,
+		VisibilityMult = 1.0,
+		VisionMult = 0.8,
 		DynamicDefs = {
 			Parties = [
 				{ BaseID = "Zombies" },
@@ -270,9 +274,19 @@ local parties = [
 				this.getSpawnable("ZombiesAndGhosts").HardMax = 0;
 			}
 		}
+
+		function getUpgradeChance()
+		{
+			local zombies = this.getSpawnable("Zombies");
+			return (zombies != null && zombies.HardMax != 0 ? zombies : this.getSpawnable("ZombiesAndGhosts")).getUpgradeChance();
+		}
 	},
 	{
 		ID = "ZombiesOrZombiesAndGhouls",
+		DefaultFigure = "figure_zombie_01",
+		MovementSpeedMult = 0.8,
+		VisibilityMult = 1.0,
+		VisionMult = 0.8,
 		DynamicDefs = {
 			Parties = [
 				{ BaseID = "Zombies" },
@@ -282,7 +296,7 @@ local parties = [
 
 		function onBeforeSpawnStart()
 		{
-			if (::Math.rand(1, 100) > 100 * ::Const.World.Spawn.Zombies.len().tofloat() / ::Const.World.Spawn.ZombiesOrZombiesAndGhosts.len())
+			if (::Math.rand(1, 100) > 100 * ::Const.World.Spawn.Zombies.len().tofloat() / ::Const.World.Spawn.ZombiesOrZombiesAndGhouls.len())
 			{
 				this.getSpawnable("Zombies").HardMax = 0;
 			}
@@ -290,6 +304,12 @@ local parties = [
 			{
 				this.getSpawnable("ZombiesAndGhouls").HardMax = 0;
 			}
+		}
+
+		function getUpgradeChance()
+		{
+			local zombies = this.getSpawnable("Zombies");
+			return (zombies != null && zombies.HardMax != 0 ? zombies : this.getSpawnable("ZombiesAndGhouls")).getUpgradeChance();
 		}
 	}
 
