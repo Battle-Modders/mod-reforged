@@ -344,6 +344,44 @@ Describe 'Publishing' {
 	}
 }
 
+Describe 'Required mods' {
+	BeforeAll {
+		Mock -ModuleName release-tools Get-Releases {
+			$beta = New-TestRelease '1.10.0-beta.1' $false
+			$beta.prerelease = $true
+			if ($Repo -eq 'MSUTeam/MSU') { return (New-TestRelease '1.9.0' $false), $beta, (New-TestRelease '1.8.0' $false), (New-TestRelease '2.0.0' $true) }
+		}
+	}
+	It 'reads the list, also without commas and with comments' {
+		$text = "local requiredMods = [`n`t`"vanilla >= 1.5.2-2`",`n`t`"mod_msu >= 1.9.0`"`n`t// `"mod_old`" [1.0],`n`t`"mod_upd`", `"mod_x`"`n];`nlocal other = [`"x`"];"
+		Read-RequiredMods $text | Should -Be 'vanilla >= 1.5.2-2', 'mod_msu >= 1.9.0', 'mod_upd', 'mod_x'
+	}
+	It 'reads entries with a name and a note' {
+		$text = "local requiredMods = [`n`t`"mod_msu >= 1.9.0 (MSU) [See https://example.com]`", /* `"mod_old`" */`n`t`"mod_upd [Note]`"`n];"
+		$mods = Read-RequiredMods $text
+		$mods | Should -Be 'mod_msu >= 1.9.0 (MSU) [See https://example.com]', 'mod_upd [Note]'
+		Get-RequirementProblems $mods[0] | Should -BeNullOrEmpty
+		Get-RequirementProblems 'mod_msu >= 2.0.0 [Note]' | Should -BeLike '*is 1.9.0*'
+		Get-RequirementProblems $mods[1] | Should -BeLike '*no published version*'
+	}
+	It 'accepts published versions' {
+		Get-RequirementProblems 'mod_msu >= 1.9.0', 'mod_msu >= 1.8.5', 'mod_msu', 'mod_msu >= 1.10.0-beta.1' | Should -BeNullOrEmpty
+	}
+	It 'skips the game and the assets' {
+		Get-RequirementProblems 'vanilla >= 1.5.2-2', 'dlc_unhold', 'mod_reforged_assets >= 9.9.9' | Should -BeNullOrEmpty
+	}
+	It 'reports versions that are drafts, prereleases or missing' {
+		Get-RequirementProblems 'mod_msu >= 2.0.0' | Should -BeLike '*newest published version in MSUTeam/MSU is 1.9.0*'
+		Get-RequirementProblems 'mod_msu >= 1.10.0' | Should -BeLike '*is 1.9.0*'
+		Get-RequirementProblems 'mod_upd' | Should -BeLike '*no published version*'
+	}
+	It 'reports what it cannot check' {
+		Get-RequirementProblems 'mod_unknown' | Should -BeLike '*RequiredModRepos*'
+		Get-RequirementProblems 'mod_msu == 1.9.0' | Should -BeLike "*can't read*"
+		Get-RequirementProblems 'mod_msu >= new' | Should -BeLike "*can't read*"
+	}
+}
+
 Describe 'Stable plan' {
 	BeforeAll {
 		function Get-TestStablePlan([hashtable]$Changes = @{}) {
@@ -372,8 +410,11 @@ Describe 'Stable plan' {
 		{ Get-TestStablePlan @{ Info = @{ Core = '0.9.4'; Assets = '0.1.5'; RequiredAssets = '0.1.4' } } } | Should -Throw '*Core requires*'
 		{ Get-TestStablePlan @{ PublishedAssets = '0.1.5', '0.1.4' } } | Should -Throw '*already released*'
 	}
+	It 'fails for required mods that are not published' {
+		{ Get-TestStablePlan @{ RequirementProblems = 'Core requires mod_msu' } } | Should -Throw '*Core requires mod_msu*'
+	}
 	It 'only warns in a test run' {
-		(Get-TestStablePlan @{ Tag = ''; PublishedAssets = '0.1.5' } 3>$null).action | Should -Be 'build'
+		(Get-TestStablePlan @{ Tag = ''; PublishedAssets = '0.1.5'; RequirementProblems = 'Core requires mod_msu' } 3>$null).action | Should -Be 'build'
 	}
 	It 'skips a finished draft or a release, but not a draft without a zip' {
 		(Get-TestStablePlan @{ Release = New-TestRelease '0.9.4' $false }).action | Should -Be 'none'
