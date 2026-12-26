@@ -70,8 +70,11 @@
 
 	q.createAlliances = @(__original) { function createAlliances()
 	{
-		this.RF_createDraugr();
-		this.RF_createBeckoned();
+		if (this.getFactionOfType(::Const.FactionType.RF_Draugr) == null)
+			this.RF_createDraugr();
+
+		if (this.getFactionOfType(::Const.FactionType.RF_Beckoned) == null)
+			this.RF_createBeckoned();
 
 		__original();
 
