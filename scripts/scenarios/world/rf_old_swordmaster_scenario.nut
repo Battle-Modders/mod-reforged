@@ -213,6 +213,13 @@ this.rf_old_swordmaster_scenario <- ::inherit("scripts/scenarios/world/starting_
 				"scripts/items/weapons/named/named_rf_swordstaff"
 			]);
 
+			// During New Campaign this event runs after vanilla has replaced the campaign seed. So we use our own seed
+			// to always get the same swords with the same campaign seed, like the rest of the loot of the first camps.
+			local tile = _entity.getTile();
+			// Not ::Math.rand() without parameters because that ignores the current seed
+			local preservedSeed = ::Math.rand(1, 99999999999);
+			::Math.seedRandomString(::World.Assets.getSeedString() + "," + tile.X + "," + tile.Y + "," + ::World.getTime().Days);
+
 			local lootContainer = _entity.m.Loot;
 			foreach (item in clone lootContainer.getItems())
 			{
@@ -222,6 +229,8 @@ this.rf_old_swordmaster_scenario <- ::inherit("scripts/scenarios/world/starting_
 					lootContainer.add(::new(swords.roll()));
 				}
 			}
+
+			::Math.seedRandom(preservedSeed);
 		}
 	}
 
