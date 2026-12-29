@@ -10,7 +10,6 @@ this.rf_draugr_cleaver <- ::inherit("scripts/items/weapons/weapon", {
 		this.m.WeaponType = ::Const.Items.WeaponType.Cleaver;
 		this.m.ItemType = ::Const.Items.ItemType.Weapon | ::Const.Items.ItemType.MeleeWeapon | ::Const.Items.ItemType.OneHanded;
 		this.m.IsDoubleGrippable = true;
-		this.m.IsAgainstShields = true;
 		this.m.Variant = ::Math.rand(1, 3);
 		this.updateVariant();
 		this.m.Value = 650;
