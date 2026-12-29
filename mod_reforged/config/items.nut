@@ -38,19 +38,28 @@
 		if (!_weapon.isItemType(::Const.Items.ItemType.MeleeWeapon))
 			return false;
 
-		local function isSkillValid( _skill )
+		// An unequipped weapon has no skills, so we equip a copy of it on the dummy player.
+		local weapon = _weapon;
+		if (!_weapon.isEquipped())
 		{
-			return _skill != null && _skill.getBaseValue("ActionPointCost") <= 4 && _skill.isDuelistValid();
+			weapon = ::new(::IO.scriptFilenameByHash(_weapon.ClassNameHash));
+			::MSU.getDummyPlayer().getItems().equip(weapon);
 		}
 
-		if (_weapon.isEquipped())
-			return isSkillValid(_weapon.getContainer().getActor().getSkills().getAttackOfOpportunity());
+		// Don't check skill.isUsable() because it reads CurrentProperties, which are outdated during onUpdate.
+		local ret = false;
+		foreach (skill in weapon.getSkills())
+		{
+			if (!skill.isIgnoredAsAOO() && !skill.isHidden() && skill.getBaseValue("ActionPointCost") <= 4 && skill.isDuelistValid())
+			{
+				ret = true;
+				break;
+			}
+		}
 
-		local copy = ::new(::IO.scriptFilenameByHash(_weapon.ClassNameHash));
-		local player = ::MSU.getDummyPlayer();
-		player.getItems().equip(copy);
-		local ret = isSkillValid(player.getSkills().getAttackOfOpportunity());
-		player.getItems().unequip(copy);
+		if (!_weapon.isEquipped())
+			::MSU.getDummyPlayer().getItems().unequip(weapon);
+
 		return ret;
 	}
 

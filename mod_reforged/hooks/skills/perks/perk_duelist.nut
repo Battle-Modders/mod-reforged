@@ -1,6 +1,9 @@
 ::Reforged.HooksMod.hook("scripts/skills/perks/perk_duelist", function(q) {
 	q.onUpdate = @() { function onUpdate( _properties )
 	{
+		if (!this.isEnabled())
+			return;
+
 		local shield = this.getContainer().getActor().getOffhandItem();
 		if (shield != null && shield.isItemType(::Const.Items.ItemType.Shield))
 		{
@@ -10,8 +13,12 @@
 
 	q.isEnabled <- { function isEnabled()
 	{
-		local aoo = this.getContainer().getAttackOfOpportunity();
-		return aoo != null && aoo.isDuelistValid();
+		local actor = this.getContainer().getActor();
+		if (actor.isDisarmed())
+			return false;
+
+		local weapon = actor.getMainhandItem();
+		return weapon != null && ::Reforged.Items.isDuelistValid(weapon);
 	}}.isEnabled;
 
 	q.onAnySkillUsed = @() { function onAnySkillUsed( _skill, _targetEntity, _properties )

@@ -60,6 +60,9 @@ this.perk_rf_fencer <- ::inherit("scripts/skills/skill", {
 
 	function onUpdate( _properties )
 	{
+		if (!this.isEnabled())
+			return;
+
 		local passingStep = this.getContainer().getSkillByID("actives.rf_passing_step");
 		if (passingStep != null)
 		{
