@@ -109,7 +109,7 @@ this.rf_grave_chill_effect <- ::inherit("scripts/skills/skill", {
 
 	function onTurnStart()
 	{
-		if (--this.m.TurnsLeft)
+		if (--this.m.TurnsLeft == 0)
 		{
 			this.removeSelf();
 		}
