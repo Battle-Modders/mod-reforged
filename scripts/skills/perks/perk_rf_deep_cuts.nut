@@ -68,6 +68,15 @@ this.perk_rf_deep_cuts <- ::inherit("scripts/skills/skill", {
 
 	function onTargetHit( _skill, _targetEntity, _bodyPart, _damageInflictedHitpoints, _damageInflictedArmor )
 	{
+		if (!this.isSkillValid(_skill) || !::Tactical.TurnSequenceBar.isActiveEntity(this.getContainer().getActor()))
+			return;
+
+		if (!_targetEntity.isAlive() || _targetEntity.isDying())
+		{
+			this.m.__TargetID = 0;
+			return;
+		}
+
 		// Switching targets, set the target to the new target, and wait for next attack.
 		if (this.m.__TargetID != _targetEntity.getID())
 		{
@@ -75,13 +84,12 @@ this.perk_rf_deep_cuts <- ::inherit("scripts/skills/skill", {
 			return;
 		}
 
-		if (!_targetEntity.isAlive() || _damageInflictedHitpoints < ::Const.Combat.MinDamageToApplyBleeding)
+		if (_targetEntity.getCurrentProperties().IsImmuneToBleeding || _damageInflictedHitpoints < ::Const.Combat.MinDamageToApplyBleeding)
 			return;
 
 		if (!this.RF_isNewSkillUseOrEntity(_targetEntity))
 			return;
 
-		local actor = this.getContainer().getActor();
 		_targetEntity.getSkills().add(::new("scripts/skills/effects/bleeding_effect"));
 
 		if (_targetEntity.getSkills().getAllSkillsOfType(::Const.SkillType.TemporaryInjury).len() > this.m.__NumInjuriesBefore)
@@ -93,7 +101,7 @@ this.perk_rf_deep_cuts <- ::inherit("scripts/skills/skill", {
 	function onBeforeAnySkillExecuted( _skill, _targetTile, _targetEntity, _forFree )
 	{
 		// Set __TargetID to 0 if switching targets, using an invalid skill, or not being the active entity
-		if (_targetEntity == null || this.m.__TargetID != _targetEntity.getID() || _targetEntity.getCurrentProperties().IsImmuneToBleeding || !this.isSkillValid(_skill)
+		if (_targetEntity == null || this.m.__TargetID != _targetEntity.getID() || !this.isSkillValid(_skill)
 			|| !::Tactical.TurnSequenceBar.isActiveEntity(this.getContainer().getActor()))
 		{
 			this.m.__TargetID = 0;
@@ -101,6 +109,11 @@ this.perk_rf_deep_cuts <- ::inherit("scripts/skills/skill", {
 		}
 
 		this.m.__TargetID = _targetEntity.getID();
+	}
+
+	function onTurnStart()
+	{
+		this.m.__TargetID = 0;
 	}
 
 	function onTurnEnd()
