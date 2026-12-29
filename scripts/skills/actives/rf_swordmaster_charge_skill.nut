@@ -107,7 +107,7 @@ this.rf_swordmaster_charge_skill <- ::inherit("scripts/skills/actives/rf_swordma
 		if (!this.rf_swordmaster_active_abstract.isEnabled()) return false;
 
 		local weapon = this.getContainer().getActor().getMainhandItem();
-		if (weapon.isWeaponType(::Const.Items.ItemType.RF_Fencing) || !weapon.isItemType(::Const.Items.ItemType.TwoHanded))
+		if (weapon.isItemType(::Const.Items.ItemType.RF_Fencing) || !weapon.isItemType(::Const.Items.ItemType.TwoHanded))
 		{
 			return false;
 		}
