@@ -12,6 +12,8 @@
 		this.m.ChanceToHitHead = 10;
 		this.m.Value = 2400;
 		this.m.ShieldDamage = 0;
+		this.m.IsAgainstShields = false;
+		this.m.IsAoE = false;
 	}}.create;
 
 	q.onEquip = @() { function onEquip()
