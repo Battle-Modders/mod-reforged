@@ -524,7 +524,7 @@ this.rf_old_swordmaster_scenario_student_local_duel_event <- ::inherit("scripts/
 			{
 				id = 10,
 				icon = "ui/backgrounds/background_30.png",
-				text = this.m.Champion.getName() + " is now a " + this.m.Champion.getBackground().m.Name + "."
+				text = this.m.Champion.getName() + " is now a " + this.m.Champion.getBackground().getNameOnly() + "."
 			},
 			{
 				id = 10,
