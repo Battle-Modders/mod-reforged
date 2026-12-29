@@ -14,6 +14,7 @@ this.rf_draugr_greataxe <- ::inherit("scripts/items/weapons/weapon", {
 		this.m.ItemType = ::Const.Items.ItemType.Weapon | ::Const.Items.ItemType.MeleeWeapon | ::Const.Items.ItemType.TwoHanded;
 		this.m.ArmamentIcon = "icon_rf_draugr_greataxe_01";
 		this.m.IsAgainstShields = true;
+		this.m.IsAoE = true;
 		this.m.Value = 2000;
 		this.m.ShieldDamage = 40;
 		this.m.Condition = 88.0;
