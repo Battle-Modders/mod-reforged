@@ -132,7 +132,7 @@ this.rf_swordmaster_kick_skill <- ::inherit("scripts/skills/actives/rf_swordmast
 
 	function isUsable()
 	{
-		return this.skill.isUsable() && this.getContainer().getAttackOfOpportunity() != null;
+		return this.rf_swordmaster_active_abstract.isUsable() && this.getContainer().getAttackOfOpportunity() != null;
 	}
 
 	function onUse( _user, _targetTile )
