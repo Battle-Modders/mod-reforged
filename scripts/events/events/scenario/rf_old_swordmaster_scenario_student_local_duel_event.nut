@@ -301,13 +301,21 @@ this.rf_old_swordmaster_scenario_student_local_duel_event <- ::inherit("scripts/
 			{
 				non_canditates.push(bro);
 			}
-			else if (bro.getSkills().getSkillByID("effects.rf_old_swordmaster_scenario_recruit").isEnabled())
+			else
 			{
-				this.m.Candidates.push(bro);
+				local recruitEffect = bro.getSkills().getSkillByID("effects.rf_old_swordmaster_scenario_recruit");
+				if (recruitEffect != null && recruitEffect.isEnabled())
+				{
+					this.m.Candidates.push(bro);
+				}
+				else
+				{
+					non_canditates.push(bro);
+				}
 			}
 		}
 
-		if (this.m.Candidates.len() == 0)
+		if (this.m.Candidates.len() == 0 || this.m.Candidates.len() + non_canditates.len() < 2)
 		{
 			return;
 		}
