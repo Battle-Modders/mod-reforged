@@ -75,7 +75,7 @@ this.rf_grave_chill_effect <- ::inherit("scripts/skills/skill", {
 	{
 		local actor = this.getContainer().getActor();
 		local statusResisted = actor.getCurrentProperties().IsResistantToAnyStatuses ? ::Math.rand(1, 100) <= 50 : false;
-		statusResisted = statusResisted || actor.getCurrentProperties().IsResistantToPhysicalStatuses ? ::Math.rand(1, 100) <= 33 : false;
+		statusResisted = statusResisted || (actor.getCurrentProperties().IsResistantToPhysicalStatuses ? ::Math.rand(1, 100) <= 33 : false);
 
 		if (statusResisted)
 		{
