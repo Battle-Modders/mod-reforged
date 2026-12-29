@@ -4,7 +4,6 @@ this.perk_rf_bone_breaker <- ::inherit("scripts/skills/skill", {
 		RequiredDamageType = ::Const.Damage.DamageType.Blunt,
 		IsForceTwoHanded = false,
 		ChanceOneHanded = 50,
-		MinDamageToInflictInjury = 5,
 		ValidEffects = [
 			"effects.sleeping",
 			"effects.stunned",
@@ -34,7 +33,7 @@ this.perk_rf_bone_breaker <- ::inherit("scripts/skills/skill", {
 	// TODO: Properly handle delayed attacks
 	function onAnySkillExecuted( _skill, _targetTile, _targetEntity, _forFree )
 	{
-		if (this.m.__HitInfo == null || _targetEntity == null || this.m.__TargetsThisTurn.find(_targetEntity.getID()) != null || !_targetEntity.isAlive() || !_targetEntity.getCurrentProperties().IsAffectedByInjuries || !this.isSkillValid(_skill))
+		if (this.m.__HitInfo == null || _targetEntity == null || this.m.__HitInfo.DamageInflictedHitpoints < ::Const.Combat.MinDamageToApplyBleeding || this.m.__TargetsThisTurn.find(_targetEntity.getID()) != null || !_targetEntity.isAlive() || !_targetEntity.getCurrentProperties().IsAffectedByInjuries || !this.isSkillValid(_skill))
 		{
 			this.m.__HitInfo = null;
 			return;
