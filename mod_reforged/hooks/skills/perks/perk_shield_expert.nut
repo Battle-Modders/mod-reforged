@@ -20,7 +20,9 @@
 	// If the attack misses, we will recover the character's fatigue back to this value
 	q.onBeingAttacked = @() { function onBeingAttacked( _attacker, _skill, _properties )
 	{
-		this.m.FatigueBeforeMiss = this.getContainer().getActor().getFatigue();
+		local actor = this.getContainer().getActor();
+		if (actor.isArmedWithShield())
+			this.m.FatigueBeforeMiss = actor.getFatigue();
 	}}.onBeingAttacked;
 
 	// We "recover" the fatigue that was built during actor.onMissed.
@@ -31,7 +33,7 @@
 	q.onMissed = @() { function onMissed( _attacker, _skill )
 	{
 		local actor = this.getContainer().getActor();
-		if (actor.getFatigue() > this.m.FatigueBeforeMiss)
+		if (actor.isArmedWithShield() && actor.getFatigue() > this.m.FatigueBeforeMiss)
 			actor.setFatigue(::Math.max(0, ::Math.min(actor.getFatigueMax(), this.m.FatigueBeforeMiss)));
 	}}.onMissed;
 });
