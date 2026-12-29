@@ -100,10 +100,10 @@ this.rf_grave_chill_effect <- ::inherit("scripts/skills/skill", {
 	function onUpdate( _properties )
 	{
 		local mult = this.getMalusMult();
-		_properties.MeleeSkill *= mult;
-		_properties.MeleeDefense *= mult;
-		_properties.RangedSkill *= mult;
-		_properties.RangedDefense *= mult;
+		_properties.MeleeSkillMult *= mult;
+		_properties.MeleeDefenseMult *= mult;
+		_properties.RangedSkillMult *= mult;
+		_properties.RangedDefenseMult *= mult;
 		_properties.MovementAPCostAdditional += this.getMovementAPCostAdditional();
 	}
 
