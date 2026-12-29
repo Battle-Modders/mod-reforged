@@ -14,7 +14,7 @@
 			id = 10,
 			type = "text",
 			icon = "ui/icons/special.png",
-			text = ::Reforged.Mod.Tooltips.parseString("Kills the target")
+			text = ::Reforged.Mod.Tooltips.parseString("Kills every adjacent enemy")
 		});
 		return ret;
 	}}.getTooltip;

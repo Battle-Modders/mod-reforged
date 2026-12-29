@@ -27,7 +27,7 @@ this.rf_flaming_arrows_skill <- ::inherit("scripts/skills/actives/aimed_shot", {
 			id = 10,
 			type = "text",
 			icon = "ui/icons/special.png",
-			text = ::Reforged.Mod.Tooltips.parseString("Will trigger a negative [morale check|Concept.MoraleCheck] for the character hit and all adjacent enemies")
+			text = ::Reforged.Mod.Tooltips.parseString("Will trigger a negative [morale check|Concept.Morale] for the character hit and all adjacent enemies")
 		});
 
 		ret.push({
