@@ -1,5 +1,6 @@
 this.perk_rf_swordmaster_metzger <- ::inherit("scripts/skills/perks/perk_rf_swordmaster_abstract", {
 	m = {
+		IsCleaverPerkGroupAdded = false,
 		IsCleaverWeaponTypeAdded = false
 	},
 	function create()
@@ -39,7 +40,12 @@ this.perk_rf_swordmaster_metzger <- ::inherit("scripts/skills/perks/perk_rf_swor
 
 	function onEquip( _item )
 	{
-		if (!this.isEnabled() || _item.getSlotType() != ::Const.ItemSlot.Mainhand)
+		if (_item.getSlotType() != ::Const.ItemSlot.Mainhand)
+			return;
+
+		// We don't use isEnabled() because it is false while disarmed. The disarmed effect can still be present here
+		// when Meisterhau re-equips the weapon at the end of a battle, and nothing would add the perks afterward.
+		if (!this.m.IsForceEnabled && (!_item.isWeaponType(::Const.Items.WeaponType.Sword) || _item.isItemType(::Const.Items.ItemType.RF_Fencing)))
 			return;
 
 		// during deserialization if the user has an item that adds decapitate
@@ -79,6 +85,7 @@ this.perk_rf_swordmaster_metzger <- ::inherit("scripts/skills/perks/perk_rf_swor
 			this.m.IsCleaverWeaponTypeAdded = true;
 		}
 
+		this.m.IsCleaverPerkGroupAdded = true;
 		foreach (row in ::DynamicPerks.PerkGroups.findById("pg.rf_cleaver").getTree())
 		{
 			foreach (perkID in row)
@@ -93,9 +100,11 @@ this.perk_rf_swordmaster_metzger <- ::inherit("scripts/skills/perks/perk_rf_swor
 
 	function onUnequip( _item )
 	{
-		if (!this.isEnabled() || _item.getSlotType() != ::Const.ItemSlot.Mainhand)
+		// We don't use isEnabled() because it is false while disarmed, but what we added must be removed then too
+		if (!this.m.IsCleaverPerkGroupAdded || _item.getSlotType() != ::Const.ItemSlot.Mainhand)
 			return;
 
+		this.m.IsCleaverPerkGroupAdded = false;
 		foreach (row in ::DynamicPerks.PerkGroups.findById("pg.rf_cleaver").getTree())
 		{
 			foreach (perkID in row)
