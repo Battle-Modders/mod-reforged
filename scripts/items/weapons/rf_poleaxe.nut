@@ -44,11 +44,6 @@ this.rf_poleaxe <- ::inherit("scripts/items/weapons/weapon", {
 			o.m.IsIgnoredAsAOO = true;
 		}));
 
-		this.addSkill(::Reforged.new("scripts/skills/actives/impale", function(o) {
-			o.m.Icon = "skills/rf_poleaxe_impale_skill.png";
-			o.m.IconDisabled = "skills/rf_poleaxe_impale_skill_sw.png";
-			o.m.Overlay = "rf_poleaxe_impale_skill";
-			o.m.IsIgnoredAsAOO = true;
-		}));
+		this.addSkill(::new("scripts/skills/actives/rf_poleaxe_impale_skill"));
 	}
 });
