@@ -29,6 +29,17 @@
 			});
 		}
 
+		// Vanilla only shows positive values
+		if (this.m.ChanceToHitHead < 0)
+		{
+			ret.push({
+				id = 9,
+				type = "text",
+				icon = "ui/icons/chance_to_hit_head.png",
+				text = "Chance to hit head " + ::MSU.Text.colorNegative(this.m.ChanceToHitHead + "%")
+			});
+		}
+
 		if (this.isWeaponType(::Const.Items.WeaponType.Dagger, true, true))
 		{
 			ret.push({
