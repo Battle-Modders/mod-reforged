@@ -304,6 +304,7 @@ this.ai_rf_bodyguard <- ::inherit("scripts/ai/tactical/behavior", {
 
 				local score = 1.0;
 				local immediateBonus = 0;
+				local interceptionBonus = 0.0;
 				local dir = vipTile.getDirectionTo(tile);
 
 				// Directional threat score
@@ -317,7 +318,8 @@ this.ai_rf_bodyguard <- ::inherit("scripts/ai/tactical/behavior", {
 				{
 					local tileDistToEnemy = tile.getDistanceTo(closestOpponentTile);
 					local vipDistToEnemy = vipTile.getDistanceTo(closestOpponentTile);
-					score = score + (vipDistToEnemy - tileDistToEnemy) * 2.0;
+					interceptionBonus = (vipDistToEnemy - tileDistToEnemy) * 2.0;
+					score = score + interceptionBonus;
 				}
 
 				for (local j = 0; j < 6; j++ )
@@ -357,6 +359,7 @@ this.ai_rf_bodyguard <- ::inherit("scripts/ai/tactical/behavior", {
 					Tile = tile,
 					Score = score,
 					TileBonus = dirs[dir] + immediateBonus,
+					InterceptionBonus = interceptionBonus,
 					AllyDefendBonus = (5.0 + _vip.getCurrentProperties().TargetAttractionMult) * ::Const.AI.Behavior.ProtectAllyAttractionBonus
 				});
 			}
@@ -435,7 +438,7 @@ this.ai_rf_bodyguard <- ::inherit("scripts/ai/tactical/behavior", {
 
 			local allyDefendBonus = t.AllyDefendBonus;
 			local TileBonus = t.TileBonus * ::Const.AI.Behavior.ProtectAllyDirectionMult;
-			local score = TileBonus + allyDefendBonus - apCost * ::Const.AI.Behavior.ProtectAllyAPCostMult;
+			local score = TileBonus + t.InterceptionBonus + allyDefendBonus - apCost * ::Const.AI.Behavior.ProtectAllyAPCostMult;
 
 			if (score > bestScore)
 			{
