@@ -45,6 +45,22 @@ this.ai_rf_command <- ::inherit("scripts/ai/tactical/behavior", {
 			return ::Const.AI.Behavior.Score.Zero;
 		}
 
+		local nextEnemyTurn = null;
+		foreach (i, entity in ::Tactical.TurnSequenceBar.getCurrentEntities())
+		{
+			if (!entity.isAlliedWith(_entity))
+			{
+				nextEnemyTurn = i;
+				break;
+			}
+		}
+
+		// No enemy is left to act in this round, so there is nobody whom an ally could be moved ahead of
+		if (nextEnemyTurn == null)
+		{
+			return ::Const.AI.Behavior.Score.Zero;
+		}
+
 		local scoreMult = this.getProperties().BehaviorMult[this.m.ID] * this.getFatigueScoreMult(this.m.Skill);
 		local myTile = _entity.getTile();
 		local potentialDanger = this.getPotentialDanger(true);
@@ -64,20 +80,35 @@ this.ai_rf_command <- ::inherit("scripts/ai/tactical/behavior", {
 		yield null;
 		local allAllies = this.getAgent().getKnownAllies();
 		local potentialTargets = [];
-		local nextEnemyTurn = 0;
-		foreach (i, entity in ::Tactical.TurnSequenceBar.getCurrentEntities())
+		local maxRange = this.m.Skill.getMaxRange();
+		local entityActionPointCosts = _entity.getActionPointCosts();
+		local entityFatigueCosts = _entity.getFatigueCosts();
+
+		// Moving into range only makes sense if the skill can still be used afterward: the turn order
+		// it changes is only valid for this round.
+		local movementActionPoints = _entity.getActionPoints() - this.m.Skill.getActionPointCost();
+		local movementFatigue = _entity.getFatigueMax() - _entity.getFatigue() - this.m.Skill.getFatigueCost();
+		local minTileCost = 99;
+		foreach (i, rawCost in _entity.getActionPointCostsRaw())
 		{
-			if (!entity.isAlliedWith(_entity))
+			// Impassable terrain has a raw cost of 0, but getActionPointCosts raises it to 1
+			if (rawCost > 0 && entityActionPointCosts[i] < minTileCost)
 			{
-				nextEnemyTurn = i;
-				break;
+				minTileCost = entityActionPointCosts[i];
 			}
 		}
 
 		foreach (a in allAllies)
 		{
 			// Skip allies who have already started their turn (and waited) or have ended their turn or are already in queue to act before all enemies or if the target is not valid for the skill
-			if (a.isTurnStarted() || a.isTurnDone() || ::Tactical.TurnSequenceBar.getTurnsUntilActive(a.getID()) < nextEnemyTurn || !this.m.Skill.isUsableOn(a.getTile()))
+			// Allies out of range are kept because we may be able to move into range. Therefore, we verify the target from its own tile, so that our current position doesn't matter.
+			if (a.isTurnStarted() || a.isTurnDone() || ::Tactical.TurnSequenceBar.getTurnsUntilActive(a.getID()) < nextEnemyTurn || !this.m.Skill.onVerifyTarget(a.getTile(), a.getTile()))
+			{
+				continue;
+			}
+
+			// Cheap check to avoid pathfinding for allies who are certainly too far away
+			if ((myTile.getDistanceTo(a.getTile()) - maxRange) * minTileCost > movementActionPoints)
 			{
 				continue;
 			}
@@ -132,13 +163,9 @@ this.ai_rf_command <- ::inherit("scripts/ai/tactical/behavior", {
 		potentialTargets.sort(this.onSortByScore);
 		local navigator = ::Tactical.getNavigator();
 		local bestTarget;
-		local bestIntermediateTile;
 		local bestCost = -9000;
 		local bestTiles = 0;
 		local n = 0;
-		local maxRange = this.m.Skill.getMaxRange();
-		local entityActionPointCosts = _entity.getActionPointCosts();
-		local entityFatigueCosts = _entity.getFatigueCosts();
 
 		foreach (t in potentialTargets)
 		{
@@ -157,7 +184,6 @@ this.ai_rf_command <- ::inherit("scripts/ai/tactical/behavior", {
 
 			local score = t.Score;
 			local tiles = 0;
-			local intermediateTile;
 
 			if (!this.m.Skill.isInRange(t.Tile))
 			{
@@ -174,16 +200,18 @@ this.ai_rf_command <- ::inherit("scripts/ai/tactical/behavior", {
 
 				if (!_entity.getCurrentProperties().IsRooted && navigator.findPath(myTile, t.Tile, settings, maxRange))
 				{
-					local movementCosts = navigator.getCostForPath(_entity, settings, _entity.getActionPoints(), _entity.getFatigueMax() - _entity.getFatigue());
+					// Only consider the resources that are left after paying for the skill
+					local movementCosts = navigator.getCostForPath(_entity, settings, movementActionPoints, movementFatigue);
 
-					if (movementCosts.IsComplete && !this.m.Skill.onVerifyTarget(movementCosts.End, t.Tile))
+					if (!movementCosts.IsComplete || !this.m.Skill.onVerifyTarget(movementCosts.End, t.Tile))
 					{
 						continue;
 					}
 
-					if (!movementCosts.IsComplete)
+					// This behavior is not used while in an enemy's zone of control, so we would not use the skill from there
+					if (movementCosts.End.hasZoneOfControlOtherThan(_entity.getAlliedFactions()))
 					{
-						intermediateTile = movementCosts.End;
+						continue;
 					}
 
 					if (movementCosts.End.IsBadTerrain)
@@ -199,7 +227,6 @@ this.ai_rf_command <- ::inherit("scripts/ai/tactical/behavior", {
 					score = score - movementCosts.ActionPointsRequired;
 					score = score + movementCosts.End.Level;
 					local danger = 0.0;
-					local danger_intermediate = 0.0;
 
 					foreach (opponent in potentialDanger)
 					{
@@ -209,15 +236,9 @@ this.ai_rf_command <- ::inherit("scripts/ai/tactical/behavior", {
 							time = ::Time.getExactTime();
 						}
 
-						local d = this.queryActorTurnsNearTarget(opponent, t.Tile, _entity);
+						// Same check as for the current tile if already in range, otherwise we would not use the skill after moving
+						local d = this.queryActorTurnsNearTarget(opponent, movementCosts.End, _entity);
 						danger = danger + ::Math.maxf(0.0, 1.0 - d.Turns);
-
-						if (!movementCosts.IsComplete)
-						{
-							local id = this.queryActorTurnsNearTarget(opponent, movementCosts.End, _entity);
-							danger_intermediate = danger_intermediate + ::Math.maxf(0.0, 1.0 - id.Turns);
-							d = d.Turns > id.Turns ? id : d;
-						}
 
 						if (d.Turns <= 1.0)
 						{
@@ -231,13 +252,13 @@ this.ai_rf_command <- ::inherit("scripts/ai/tactical/behavior", {
 							}
 						}
 
-						if (danger >= ::Const.AI.Behavior.PossessUndeadMaxDanger || danger_intermediate >= ::Const.AI.Behavior.PossessUndeadMaxDanger)
+						if (danger >= ::Const.AI.Behavior.PossessUndeadMaxDanger)
 						{
 							break;
 						}
 					}
 
-					if (danger >= ::Const.AI.Behavior.PossessUndeadMaxDanger || danger_intermediate >= ::Const.AI.Behavior.PossessUndeadMaxDanger)
+					if (danger >= ::Const.AI.Behavior.PossessUndeadMaxDanger)
 					{
 						continue;
 					}
@@ -264,7 +285,6 @@ this.ai_rf_command <- ::inherit("scripts/ai/tactical/behavior", {
 				bestTarget = t.Tile;
 				bestCost = score;
 				bestTiles = tiles;
-				bestIntermediateTile = intermediateTile;
 			}
 		}
 
@@ -275,11 +295,6 @@ this.ai_rf_command <- ::inherit("scripts/ai/tactical/behavior", {
 
 		this.m.TargetTile = bestTarget;
 		this.m.IsTravelling = !this.m.Skill.isInRange(this.m.TargetTile);
-
-		if (this.m.IsTravelling && bestIntermediateTile != null && bestIntermediateTile.ID == myTile.ID)
-		{
-			return ::Const.AI.Behavior.Score.Zero;
-		}
 
 		return ::Const.AI.Behavior.Score.RF_Command * scoreMult;
 	}
