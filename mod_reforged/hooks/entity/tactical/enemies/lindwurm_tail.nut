@@ -5,6 +5,9 @@
 		{
 			this.m.Body = ::Tactical.getEntityByID(this.m.ParentID);
 			this.m.Items = this.m.Body.m.Items;
+			// All damage to the tail is recorded on the body. We share the record because the tail dies together with the body
+			// and, as in vanilla, pays its own XP, which we distribute by the damage done.
+			this.m.RF_DamageReceived = this.m.Body.m.RF_DamageReceived;
 		}
 
 		this.actor.onInit();
