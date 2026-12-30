@@ -164,7 +164,9 @@ this.perk_rf_weapon_master <- ::inherit("scripts/skills/skill", {
 
 		if (::Tactical.isActive())
 		{
-			this.m.OldPerks = clone this.m.PerksAdded;
+			// There can already be old perks here because re-equipping a weapon without paying for it,
+			// e.g. by using the Meisterhau stance, doesn't trigger onPayForItemAction
+			this.m.OldPerks.extend(this.m.PerksAdded);
 		}
 		else
 		{
