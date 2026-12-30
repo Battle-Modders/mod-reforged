@@ -466,7 +466,7 @@ this.rf_draugr <- ::inherit("scripts/entity/tactical/actor", {
 
 			if (!appearance.HideCorpseHead && tattoo_head.HasBrush)
 			{
-				layers.push(sprite_head.getBrush().Name + "_dead");
+				layers.push(tattoo_head.getBrush().Name + "_dead");
 			}
 
 			if (!appearance.HideBeard && sprite_beard.HasBrush)
