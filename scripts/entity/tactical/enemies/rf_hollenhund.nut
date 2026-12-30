@@ -132,9 +132,10 @@ this.rf_hollenhund <- ::inherit("scripts/entity/tactical/actor", {
 	{
 		local isGeneratingCorpse = ::Math.rand(1, 100) <= 50;
 
+		local flip = ::Math.rand(1, 100) <= 50;
+
 		if (_tile != null)
 		{
-			local flip = ::Math.rand(1, 100) <= 50;
 			if (isGeneratingCorpse)
 			{
 				local body = this.getSprite("body");
@@ -162,10 +163,6 @@ this.rf_hollenhund <- ::inherit("scripts/entity/tactical/actor", {
 					decal.Scale = 0.95;
 				}
 			}
-
-			local deathLoot = this.getItems().getDroppableLoot(_killer);
-			local tileLoot = this.getLootForTile(_killer, deathLoot);
-			this.dropLoot(_tile, tileLoot, !flip);
 
 			local effect = {
 				Delay = 0,
@@ -231,6 +228,10 @@ this.rf_hollenhund <- ::inherit("scripts/entity/tactical/actor", {
 			};
 			::Tactical.spawnParticleEffect(false, effect.Brushes, _tile, effect.Delay, effect.Quantity, effect.LifeTimeQuantity, effect.SpawnRate, effect.Stages, ::createVec(0, 40));
 		}
+
+		local deathLoot = this.getItems().getDroppableLoot(_killer);
+		local tileLoot = this.getLootForTile(_killer, deathLoot);
+		this.dropLoot(_tile, tileLoot, !flip);
 
 		if (isGeneratingCorpse)
 		{

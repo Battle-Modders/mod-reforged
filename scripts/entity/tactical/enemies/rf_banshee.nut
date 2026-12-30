@@ -174,11 +174,11 @@ this.rf_banshee <- ::inherit("scripts/entity/tactical/actor", {
 				]
 			};
 			::Tactical.spawnParticleEffect(false, effect.Brushes, _tile, effect.Delay, effect.Quantity, effect.LifeTimeQuantity, effect.SpawnRate, effect.Stages, ::createVec(0, 40));
-
-			local deathLoot = this.getItems().getDroppableLoot(_killer);
-			local tileLoot = this.getLootForTile(_killer, deathLoot);
-			this.dropLoot(_tile, tileLoot, this.m.IsCorpseFlipped);
 		}
+
+		local deathLoot = this.getItems().getDroppableLoot(_killer);
+		local tileLoot = this.getLootForTile(_killer, deathLoot);
+		this.dropLoot(_tile, tileLoot, this.m.IsCorpseFlipped);
 
 		this.actor.onDeath(_killer, _skill, _tile, _fatalityType);
 	}
