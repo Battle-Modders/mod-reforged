@@ -61,4 +61,9 @@ this.rf_grave_chill_bomb_item <- ::inherit("scripts/items/weapons/weapon", {
 		this.weapon.onEquip();
 		this.addSkill(::new("scripts/skills/actives/rf_throw_grave_chill_bomb_skill"));
 	}
+
+	function onPutIntoBag()
+	{
+		this.addSkill(::new("scripts/skills/actives/rf_sling_grave_chill_bomb_skill"));
+	}
 });
