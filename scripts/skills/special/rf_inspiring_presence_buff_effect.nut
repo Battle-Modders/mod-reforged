@@ -1,8 +1,7 @@
 this.rf_inspiring_presence_buff_effect <- ::inherit("scripts/skills/skill", {
 	m = {
 		BonusActionPoints = 3,
-		IsInEffect = false,
-		IsStartingTurn = false
+		IsInEffect = false
 	},
 	function create()
 	{
@@ -43,12 +42,6 @@ this.rf_inspiring_presence_buff_effect <- ::inherit("scripts/skills/skill", {
 		if (this.m.IsInEffect)
 		{
 			_properties.ActionPoints += this.m.BonusActionPoints;
-			
-			if (this.m.IsStartingTurn)
-			{
-				this.getContainer().getActor().setActionPoints(this.getContainer().getActor().getActionPointsMax() + this.m.BonusActionPoints);
-				this.m.IsStartingTurn = false;
-			}
 		}
 	}
 
@@ -88,7 +81,9 @@ this.rf_inspiring_presence_buff_effect <- ::inherit("scripts/skills/skill", {
 		if (hasInspirer && hasAdjacentEnemy)
 		{
 			this.m.IsInEffect = true;
-			this.m.IsStartingTurn = true;
+			// Add to the current Action Points instead of setting them, because other skills may also grant some during
+			// onTurnStart, e.g. Tempo. The update after this event limits them to the new maximum.
+			actor.setActionPoints(actor.getActionPoints() + this.m.BonusActionPoints);
 			this.spawnIcon("rf_inspiring_presence_buff_effect", actor.getTile());
 			::Sound.play(this.m.SoundOnUse[::Math.rand(0, this.m.SoundOnUse.len() - 1)], ::Const.Sound.Volume.Skill * this.m.SoundVolume, actor.getPos());
 		}
@@ -97,13 +92,11 @@ this.rf_inspiring_presence_buff_effect <- ::inherit("scripts/skills/skill", {
 	function onTurnEnd()
 	{
 		this.m.IsInEffect = false;
-		this.m.IsStartingTurn = false;
 	}
 
 	function onCombatFinished()
 	{
 		this.skill.onCombatFinished();
 		this.m.IsInEffect = false;
-		this.m.IsStartingTurn = false;
 	}
 });
