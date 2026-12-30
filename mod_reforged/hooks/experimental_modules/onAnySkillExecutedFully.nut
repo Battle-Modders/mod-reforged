@@ -312,7 +312,7 @@ local function getWrapper( _info, _func, _numArgs, _type = "scheduleEvent", _cou
 			if (::Reforged.Mod.Debug.isEnabled(::Reforged.DebugFlag.onAnySkillExecutedFully))
 			{
 				local prefix = !::isKindOf(info.Skill, "skill") || info.Skill.m.RF_Schedules.len() == 0 ? "OTHER -- " : "";
-				::Reforged.Mod.Debug.printWarning(format("%sNot scheduling due to navigator already traveling -- Caller: %s.%s (%s : %i), Callback: %s", prefix, reason, "ClassName" in info.Skill ? info.Skill.ClassName : split(info.Src, "/").top(), info.Func, info.Src, info.Line, info.Callback), ::Reforged.DebugFlag.onAnySkillExecutedFully);
+				::Reforged.Mod.Debug.printWarning(format("%sNot scheduling due to navigator already traveling -- Caller: %s.%s (%s : %i), Callback: %s", prefix, "ClassName" in info.Skill ? info.Skill.ClassName : split(info.Src, "/").top(), info.Func, info.Src, info.Line, info.Callback), ::Reforged.DebugFlag.onAnySkillExecutedFully);
 			}
 			switchEntities(_user, _targetEntity, _func, _data, _float);
 			return;
