@@ -18,7 +18,7 @@ this.perk_rf_entrenched <- ::inherit("scripts/skills/skill", {
 
 	function isHidden()
 	{
-		return this.m.Stacks == 0;
+		return this.m.Stacks == 0 || !this.isEnabled();
 	}
 
 	function getName()
