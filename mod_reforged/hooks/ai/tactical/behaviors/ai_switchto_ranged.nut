@@ -8,6 +8,11 @@
 		if (this.getAgent().getProperties().IsRangedUnit)
 			return __original(_entity);
 
+		// Our check needs pathfinding, so do it only when vanilla wants to switch, e.g. not without a ranged weapon in the bag
+		local score = __original(_entity);
+		if (score <= 0)
+			return score;
+
 		local myTile = _entity.getTile();
 
 		foreach (enemy in this.getAgent().getKnownOpponents())
@@ -30,12 +35,12 @@
 			// If an enemy can reach us in 1 turn, don't swap to a ranged weapon
 			if (this.queryActorTurnsNearTarget(enemy.Actor, myTile, _entity).Turns <= 1)
 			{
-				// Vanilla sets this to null at the start of onEvaluate, so we have to do it if we do a custom return.
+				// Vanilla has already picked a weapon, so we have to discard it if we do a custom return.
 				this.m.WeaponToEquip = null;
 				return ::Const.AI.Behavior.Score.Zero;
 			}
 		}
 
-		return __original(_entity);
+		return score;
 	}}.onEvaluate;
 });
