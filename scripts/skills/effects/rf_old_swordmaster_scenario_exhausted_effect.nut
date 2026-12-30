@@ -95,7 +95,9 @@ this.rf_old_swordmaster_scenario_exhausted_effect <- ::inherit("scripts/skills/s
 
 	function getDaysToExhaust()
 	{
-		return ::Math.min(3, 1 + ::World.getTime().Days / 30);
+		// Based on the day when exhaustion started, so that the duration doesn't change afterward
+		local startDay = 1 + (this.m.StartTime / ::World.getTime().SecondsPerDay).tointeger();
+		return ::Math.min(3, 1 + startDay / 30);
 	}
 
 	// In-game campaign duration in seconds when exhaustion started
