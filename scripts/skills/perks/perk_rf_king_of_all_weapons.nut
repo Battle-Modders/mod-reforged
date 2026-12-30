@@ -46,7 +46,7 @@ this.perk_rf_king_of_all_weapons <- ::inherit("scripts/skills/skill", {
 				_properties.HitChanceMult[::Const.BodyPart.Head] = 1.0;
 			}
 		}
-		else if (::Math.rand(1, 100) < chance)
+		else if (::Math.rand(1, 100) <= chance)
 		{
 			if (isHeadLower)
 			{
