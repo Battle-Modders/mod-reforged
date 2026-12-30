@@ -26,7 +26,9 @@ this.rf_inspired_by_champion_effect <- ::inherit("scripts/skills/skill", {
 		return ret;
 	}
 
-	function getBonus()
+	// Expects the _properties from onAfterUpdate. We can't use actor.getBravery() for the Resolve of this character
+	// because it returns the result of the previous update, which already includes the bonus from this effect.
+	function getBonus( _properties )
 	{
 		local actor = this.getContainer().getActor();
 
@@ -37,11 +39,12 @@ this.rf_inspired_by_champion_effect <- ::inherit("scripts/skills/skill", {
 
 		local myTile = actor.getTile();
 		local allies = ::Tactical.Entities.getInstancesOfFaction(actor.getFaction());
+		local myBravery = _properties.getBravery();
 		local bestBravery = 0;
 
 		foreach (ally in allies)
 		{
-			if (ally.getID() == actor.getID() || !ally.isPlacedOnMap() || ally.isDying() || ally.getTile().getDistanceTo(myTile) > 4 || this.getContainer().getActor().getBravery() >= ally.getBravery())
+			if (ally.getID() == actor.getID() || !ally.isPlacedOnMap() || ally.isDying() || ally.getTile().getDistanceTo(myTile) > 4 || myBravery >= ally.getBravery())
 			{
 				continue;
 			}
@@ -54,7 +57,7 @@ this.rf_inspired_by_champion_effect <- ::inherit("scripts/skills/skill", {
 
 		if (bestBravery != 0)
 		{
-			bestBravery = ::Math.min(bestBravery * 0.15, bestBravery - this.getContainer().getActor().getBravery());
+			bestBravery = ::Math.min(bestBravery * 0.15, bestBravery - myBravery);
 		}
 
 		return bestBravery;
@@ -62,7 +65,7 @@ this.rf_inspired_by_champion_effect <- ::inherit("scripts/skills/skill", {
 
 	function onAfterUpdate( _properties )
 	{
-		local bonus = this.getBonus();
+		local bonus = this.getBonus(_properties);
 
 		if (bonus != 0)
 		{
