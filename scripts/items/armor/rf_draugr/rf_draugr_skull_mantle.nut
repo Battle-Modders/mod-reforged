@@ -12,8 +12,9 @@ this.rf_draugr_skull_mantle <- ::inherit("scripts/items/armor/armor", {
 		this.m.Variant = 1;
 		this.m.VariantString = "rf_draugr_armor_13";
 		this.updateVariant();
-		this.m.ImpactSound = ::Const.Sound.ArmorHalfplateImpact;
-		this.m.InventorySound = ::Const.Sound.ArmorHalfplateImpact;
+		this.m.ImpactSound = clone ::Const.Sound.ArmorBoneImpact;
+		this.m.ImpactSound.extend(::Const.Sound.ArmorLeatherImpact);
+		this.m.InventorySound = ::Const.Sound.ClothEquip;
 		this.m.Value = 3600;
 		this.m.Condition = 60;
 		this.m.ConditionMax = 60;
