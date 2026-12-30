@@ -22,6 +22,13 @@ this.perk_rf_dynamic_duo <- ::inherit("scripts/skills/perks/perk_rf_dynamic_duo_
 			this.getContainer().add(::new("scripts/skills/actives/rf_dynamic_duo_select_partner_skill"));
 	}
 
+	function onCombatStarted()
+	{
+		// If this character was selected as a partner by someone else, then the duo is handled by the partner effect
+		if (!this.getContainer().hasSkill("effects.rf_dynamic_duo_partner"))
+			this.perk_rf_dynamic_duo_abstract.onCombatStarted();
+	}
+
 	function onRemoved()
 	{
 		this.m.IsBeingRemoved = true;

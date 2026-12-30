@@ -185,6 +185,15 @@ this.perk_rf_dynamic_duo_abstract <- ::inherit("scripts/skills/skill", {
 		}
 	}
 
+	// Repairs brothers whose partner was removed from the company without dissolving the duo. Vanilla did this in the
+	// sacrifice events of the Davkul Cultists origin before the fix in Modular Vanilla, so older saves may contain it.
+	// We do this here because during loading the partner may not be loaded yet.
+	function onCombatStarted()
+	{
+		if (::MSU.isNull(this.m.PartnerSkill) && this.getContainer().getActor().getFlags().has("RF_IsDynamicDuo"))
+			this.onPartnerRemoved();
+	}
+
 	function onTurnEnd()
 	{
 		this.m.AttackBonusEnemies.clear();
