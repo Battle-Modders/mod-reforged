@@ -111,10 +111,7 @@ this.rf_swordmaster_stance_half_swording_skill <- ::inherit("scripts/skills/acti
 		}));
 
 		skills.sort(@(_a, _b) _a.getOrder() <=> _b.getOrder());
-		foreach (s in skills)
-		{
-			weapon.addSkill(s);
-		}
+		this.addSkillsToWeapon(weapon, skills);
 	}
 
 	function onCombatFinished()

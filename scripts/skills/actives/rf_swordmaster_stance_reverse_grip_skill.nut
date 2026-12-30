@@ -145,10 +145,7 @@ this.rf_swordmaster_stance_reverse_grip_skill <- ::inherit("scripts/skills/activ
 		}
 
 		skills.sort(@(_a, _b) _a.getOrder() <=> _b.getOrder());
-		foreach (s in skills)
-		{
-			weapon.addSkill(s);
-		}
+		this.addSkillsToWeapon(weapon, skills);
 	}
 
 	function onUnequip( _item )

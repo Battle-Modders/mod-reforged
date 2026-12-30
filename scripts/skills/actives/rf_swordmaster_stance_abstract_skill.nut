@@ -57,6 +57,22 @@ this.rf_swordmaster_stance_abstract_skill <- ::inherit("scripts/skills/actives/r
 		this.m.IsOn = false;
 	}
 
+	function addSkillsToWeapon( _weapon, _skills )
+	{
+		foreach (s in _skills)
+		{
+			// The MSU hook on weapon.addSkill adds the FatigueOnSkillUse of the weapon to the base fatigue cost of the skill.
+			// Skills which were on the weapon before already include it, so we restore their base cost.
+			local baseFatigueCost = s.m.IsBaseValuesSaved ? s.getBaseValue("FatigueCost") : null;
+			_weapon.addSkill(s);
+			if (baseFatigueCost != null)
+			{
+				s.setBaseValue("FatigueCost", baseFatigueCost);
+				s.resetField("FatigueCost");
+			}
+		}
+	}
+
 	function onRemoved()
 	{
 		local weapon = this.getContainer().getActor().getMainhandItem();
