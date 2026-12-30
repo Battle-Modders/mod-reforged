@@ -59,7 +59,7 @@ this.rf_draugr_restless_effect <- ::inherit("scripts/skills/skill", {
 
 	function onRemoved()
 	{
-		this.getContainer().removeByIDByStack("perk.overwhelm", false);
+		this.getContainer().removeByStackByID("perk.overwhelm", false);
 	}
 
 	function onUpdate( _properties )
