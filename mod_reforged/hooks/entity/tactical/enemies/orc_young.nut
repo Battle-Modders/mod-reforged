@@ -138,6 +138,10 @@
 		local ret = __original(_tile, _fatalityType, _killer);
 		ret.IsResurrectable = _fatalityType != ::Const.FatalityType.Decapitated && _fatalityType != ::Const.FatalityType.Smashed;
 		ret.Type = "scripts/entity/tactical/enemies/rf_zombie_orc_young";
+		// Vanilla rates a fresh human corpse (8.0) 5 points higher than the zombie that it becomes (3.0),
+		// because it rises with full Hitpoints. We do the same relative to the ResurrectionValue of our zombie orc.
+		ret.Value = 9.5;
+		ret.Hitpoints = 1.0;
 		return ret;
 	}}.generateCorpse;
 });
