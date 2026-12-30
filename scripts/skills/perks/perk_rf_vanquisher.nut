@@ -75,8 +75,9 @@ this.perk_rf_vanquisher <- ::inherit("scripts/skills/skill", {
 		local isValid = this.m.IsInEffect;
 		if (actor.isPreviewing())
 		{
-			// Gain Ground can only be used on a valid tile
-			isValid = (actor.getPreviewMovement() != null && this.isTileValid(actor.getPreviewMovement().End)) || (actor.getPreviewSkill() != null && actor.getPreviewSkill().getID() != "actives.rf_gain_ground");
+			// Any movement or skill use ends the current effect. Only moving onto a valid tile grants it, and
+			// Gain Ground can only be used on a valid tile.
+			isValid = !this.m.IsSpent && ((actor.getPreviewMovement() != null && this.isTileValid(actor.getPreviewMovement().End)) || (actor.getPreviewSkill() != null && actor.getPreviewSkill().getID() == "actives.rf_gain_ground"));
 		}
 
 		if (isValid)
