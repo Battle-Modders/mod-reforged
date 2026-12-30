@@ -128,7 +128,7 @@ foreach (notesScript, _ in notesToEntityTypesMap)
 						id = 15,
 						type = "text",
 						icon = "ui/icons/special.png",
-						text = "" + ::Const.Strings.EntityName[entityType] + ": " + ::Reforged.Mod.Tooltips.parseString(::Reforged.NestedTooltips.getNestedItemName(::new(info.PotionScript)))
+						text = "" + ::Const.Strings.EntityName[entityType] + ": " + ::Reforged.Mod.Tooltips.parseString(::Reforged.NestedTooltips.getNestedItemName(::new(info.ItemScript)))
 					});
 				}
 				else
