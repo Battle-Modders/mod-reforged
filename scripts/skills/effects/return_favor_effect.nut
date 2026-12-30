@@ -1,6 +1,7 @@
 // No rf_ prefix because this filename and skill ID are used in vanilla code but the effect file doesn't exist in vanilla
 this.return_favor_effect <- ::inherit("scripts/skills/skill", {
 	m = {
+		// Thresholds for a single roll: the effects are mutually exclusive, so the chance of each one is the difference to the previous threshold
 		StunChance = 10,
 		DazeChance = 50,
 		StaggerChance = 75
@@ -25,7 +26,7 @@ this.return_favor_effect <- ::inherit("scripts/skills/skill", {
 			id = 10,
 			type = "text",
 			icon = "ui/icons/special.png",
-			text = ::Reforged.Mod.Tooltips.parseString("Any adjacent attacker who misses a melee attack against this character has a " + ::MSU.Text.colorPositive(this.m.StunChance + "%") + " chance to be [$ $|Skill+stunned_effect], " + ::MSU.Text.colorPositive(this.m.DazeChance + "%") + " chance to be [$ $|Skill+dazed_effect] and " + ::MSU.Text.colorPositive(this.m.StaggerChance + "%") + " chance to be [$ $|Skill+staggered_effect]")
+			text = ::Reforged.Mod.Tooltips.parseString("Any adjacent attacker who misses a melee attack against this character has a " + ::MSU.Text.colorPositive(this.m.StunChance + "%") + " chance to be [$ $|Skill+stunned_effect], " + ::MSU.Text.colorPositive((this.m.DazeChance - this.m.StunChance) + "%") + " chance to be [$ $|Skill+dazed_effect] or " + ::MSU.Text.colorPositive((this.m.StaggerChance - this.m.DazeChance) + "%") + " chance to be [$ $|Skill+staggered_effect]")
 		});
 
 		local weapon = this.getContainer().getActor().getMainhandItem();
