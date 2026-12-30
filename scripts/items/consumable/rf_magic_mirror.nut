@@ -91,7 +91,10 @@ this.rf_magic_mirror <- this.inherit("scripts/items/item", {
 
 	function getPreviousItem()
 	{
-		return ::World.Assets.getStash().getItemAtIndex(::World.Assets.getStash().getItemByInstanceID(this.getInstanceID()).index - 1);
+		local stash = ::World.Assets.getStash();
+		local self = stash.getItemByInstanceID(this.getInstanceID());
+		// Is null while the mirror isn't in the player's stash e.g. in a shop
+		return self == null ? null : stash.getItemAtIndex(self.index - 1);
 	}
 
 	function createCopyOf( _item )
