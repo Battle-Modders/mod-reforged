@@ -365,6 +365,19 @@ local function getWrapper( _info, _func, _numArgs, _type = "scheduleEvent", _cou
 
 		actor.setDirty(true);
 	}}.onAnySkillExecutedFully;
+
+	// Scheduled events that are still pending when a combat ends are dropped by ::Time.clearEvents and never complete
+	// their schedule. The skills of brothers persist between combats, so we remove such schedules here. We do this at the
+	// start instead of the end of a combat, because at the end there can still be pending events that do complete.
+	q.onCombatStarted = @(__original) { function onCombatStarted()
+	{
+		foreach (skill in this.m.Skills)
+		{
+			skill.m.RF_Schedules.clear();
+		}
+
+		__original();
+	}}.onCombatStarted;
 });
 
 ::Reforged.HooksMod.hook("scripts/skills/skill", function(q) {
@@ -460,6 +473,13 @@ local hasShownPopup = false;
 });
 
 ::Reforged.HooksMod.hook("scripts/states/tactical_state", function(q) {
+	q.onInit = @(__original) { function onInit()
+	{
+		// An exception during a skill use or a scheduled callback in a previous combat leaves its entry on the stack
+		::Reforged.LastCallback.clear();
+		__original();
+	}}.onInit;
+
 	q.RF_canExecuteSkill <- { function RF_canExecuteSkill()
 	{
 		return !::Time.hasEventScheduled(::TimeUnit.Virtual) && !::Tactical.getNavigator().IsTravelling;
