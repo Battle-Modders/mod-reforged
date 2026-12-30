@@ -672,13 +672,13 @@
 <sprite id="bust_rf_draugr_armor_15_01_dead_javelin" offsetX="6" offsetY="10" f="64FB" ic="FF131A29" width="191" height="185" img="entity\bodies\bust_rf_draugr_armor_02_01_dead_javelin.png" left="-25" right="17" top="-12" bottom="74" />
 
 <sprite id="bust_rf_draugr_armor_16_01" offsetY="35" ic="FF202A38" width="140" height="248" img="entity\bodies\bust_rf_draugr_armor_16_01.png" left="-49" right="36" top="-51" bottom="14" />
-<sprite id="bust_rf_draugr_armor_16_01_damaged" offsetY="35" ic="FF202A38" width="140" height="248" img="entity\bodies\bust_rf_draugr_armor_16_01.png" left="-49" right="36" top="-51" bottom="14" />
+<sprite id="bust_rf_draugr_armor_16_01_damaged" offsetY="35" ic="FF202A38" width="140" height="248" img="entity\bodies\bust_rf_draugr_armor_16_01_damaged.png" left="-49" right="36" top="-51" bottom="14" />
 <sprite id="bust_rf_draugr_armor_16_01_dead" offsetX="6" offsetY="10" f="64FE" ic="FF1E2D3D" width="191" height="185" img="entity\bodies\bust_rf_draugr_armor_16_01_dead.png" left="-40" right="44" top="-56" bottom="25" />
 <sprite id="bust_rf_draugr_armor_16_01_dead_arrows" offsetX="6" offsetY="10" f="64FB" ic="FF494D50" width="131" height="134" img="entity\bodies\bust_rf_draugr_armor_09_01_dead_arrows.png" left="-28" right="8" top="-9" bottom="39" />
 <sprite id="bust_rf_draugr_armor_16_01_dead_javelin" offsetX="6" offsetY="10" f="64FB" ic="FF111632" width="131" height="154" img="entity\bodies\bust_rf_draugr_armor_10_01_dead_javelin.png" left="-25" right="21" top="-4" bottom="72" />
 
 <sprite id="bust_rf_draugr_armor_17_01" offsetY="35" ic="FF202A38" width="140" height="248" img="entity\bodies\bust_rf_draugr_armor_17_01.png" left="-41" right="35" top="-50" bottom="-2" />
-<sprite id="bust_rf_draugr_armor_17_01_damaged" offsetY="35" ic="FF202A38" width="140" height="248" img="entity\bodies\bust_rf_draugr_armor_17_01.png" left="-41" right="35" top="-50" bottom="-2" />
+<sprite id="bust_rf_draugr_armor_17_01_damaged" offsetY="35" ic="FF202A38" width="140" height="248" img="entity\bodies\bust_rf_draugr_armor_17_01_damaged.png" left="-41" right="35" top="-50" bottom="-2" />
 <sprite id="bust_rf_draugr_armor_17_01_dead" offsetX="6" offsetY="10" f="64FE" ic="FF1E2D3D" width="191" height="185" img="entity\bodies\bust_rf_draugr_armor_17_01_dead.png" left="-37" right="48" top="-41" bottom="25" />
 <sprite id="bust_rf_draugr_armor_17_01_dead_arrows" offsetX="6" offsetY="10" f="64FB" ic="FF494D50" width="131" height="134" img="entity\bodies\bust_rf_draugr_armor_09_01_dead_arrows.png" left="-28" right="8" top="-9" bottom="39" />
 <sprite id="bust_rf_draugr_armor_17_01_dead_javelin" offsetX="6" offsetY="10" f="64FB" ic="FF111632" width="131" height="154" img="entity\bodies\bust_rf_draugr_armor_10_01_dead_javelin.png" left="-25" right="21" top="-4" bottom="72" />
