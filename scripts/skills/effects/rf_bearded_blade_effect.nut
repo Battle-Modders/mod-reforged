@@ -86,7 +86,11 @@ this.rf_bearded_blade_effect <- ::inherit("scripts/skills/skill", {
 	{
 		local effect = ::new("scripts/skills/effects/disarmed_effect");
 		_entity.getSkills().add(effect);
-		if (!effect.isGarbage() && ::Tactical.TurnSequenceBar.isActiveEntity(_entity))
+		// Garbage: the target is immune or resisted. No container: the target is already disarmed, so the new effect was dropped.
+		if (effect.isGarbage() || ::MSU.isNull(effect.getContainer()))
+			return;
+
+		if (::Tactical.TurnSequenceBar.isActiveEntity(_entity))
 		{
 			// When disarming an attacker on their turn, we need to disarm for 2 turns so that the disarm
 			// doesn't immediately end when the attacker ends their turn.
