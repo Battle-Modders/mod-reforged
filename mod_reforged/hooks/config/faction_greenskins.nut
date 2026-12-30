@@ -1,4 +1,5 @@
 ::Reforged.Entities.editEntity("OrcWarlord",
+	null,
 	{
 		XP = 700, // vanilla 500
 		ActionPoints = 8,
