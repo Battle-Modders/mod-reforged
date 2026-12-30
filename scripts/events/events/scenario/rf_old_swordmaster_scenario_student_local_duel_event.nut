@@ -62,7 +62,8 @@ this.rf_old_swordmaster_scenario_student_local_duel_event <- ::inherit("scripts/
 			function start( _event )
 			{
 				_event.m.Title = "Disappointment";
-				_event.m.Cooldown = 30.0 * ::World.getTime().SecondsPerDay;
+				// Vanilla already set CooldownUntil when the event fired, so changing m.Cooldown here would only affect the next occurrence
+				_event.m.CooldownUntil = ::Time.getVirtualTimeF() + 30.0 * ::World.getTime().SecondsPerDay;
 
 				_event.m.Champion.worsenMood(1.5, "Prevented from taking part in a great duel");
 
