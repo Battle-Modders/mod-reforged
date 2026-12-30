@@ -21,7 +21,7 @@ this.perk_rf_nailed_it <- ::inherit("scripts/skills/skill", {
 		}
 
 		local distance = _targetEntity.getTile().getDistanceTo(this.getContainer().getActor().getTile());
-		_properties.HitChance[::Const.BodyPart.Head] += ::Math.max(0, this.m.BaseBonus - this.m.BonusDecreasePerTile * (distance - 2));
+		_properties.HitChance[::Const.BodyPart.Head] += ::Math.max(0, this.m.BaseBonus - this.m.BonusDecreasePerTile * ::Math.max(0, distance - 2));
 
 		if (distance == 2)
 		{
