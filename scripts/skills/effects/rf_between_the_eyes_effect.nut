@@ -54,12 +54,14 @@ this.rf_between_the_eyes_effect <- ::inherit("scripts/skills/skill", {
 
 	function onTargetMissed( _skill, _targetEntity )
 	{
-		this.removeSelf();
+		if (this.isSkillValid(_skill))
+			this.removeSelf();
 	}
 
 	function onTargetHit( _skill, _targetEntity, _bodyPart, _damageInflictedHitpoints, _damageInflictedArmor )
 	{
-		this.removeSelf();
+		if (this.isSkillValid(_skill))
+			this.removeSelf();
 	}
 
 	function onTurnEnd()
