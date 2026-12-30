@@ -48,7 +48,7 @@
 		local actor = this.getContainer().getActor();
 		if (actor.isPreviewing())
 		{
-			if (actor.getPreviewMovement() != null && actor.getPreviewMovement().Tiles + this.m.TilesMoved >= this.getMaxTilesAllowed())
+			if (actor.getPreviewMovement() != null && actor.getPreviewMovement().Tiles + this.m.TilesMoved > this.getMaxTilesAllowed())
 				return;
 
 			if (actor.getPreviewSkill() != null && this.isSkillValid(actor.getPreviewSkill()))
