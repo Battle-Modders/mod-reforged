@@ -271,7 +271,7 @@
 <sprite id="bust_rf_vampire_lord_helmet_01_damaged" offsetY="35" ic="FF2E3C51" width="184" height="222" img="entity\undead\helmets\bust_rf_vampire_lord_helmet_01_damaged.png" left="-27" right="37" top="10" bottom="80" />
 
 <sprite id="rf_marshal_trophy" offsetY="35" ic="FF2C2C2E" width="104" height="142" img="entity\details\rf_marshal_trophy.png" left="-39" right="41" top="-45" bottom="5" />
-<sprite id="rf_marshal_trophy" offsetX="6" offsetY="10" f="64FD" ic="FF2D2D2F" width="191" height="185" img="entity\details\rf_marshal_trophy_dead.png" left="-41" right="39" top="-46" bottom="14" />
+<sprite id="rf_marshal_trophy_dead" offsetX="6" offsetY="10" f="64FD" ic="FF2D2D2F" width="191" height="185" img="entity\details\rf_marshal_trophy_dead.png" left="-41" right="39" top="-46" bottom="14" />
 
 <sprite id="rf_heraldic_cape_01_front" offsetY="35" ic="FF778B96" width="140" height="248" img="entity\armor_upgrades\rf_heraldic_cape_01_front.png" left="-51" right="-1" top="-64" bottom="6" />
 <sprite id="rf_heraldic_cape_01_back" offsetY="35" ic="FF778B96" width="140" height="248" img="entity\armor_upgrades\rf_heraldic_cape_01_back.png" left="-23" right="47" top="-34" bottom="14" />
