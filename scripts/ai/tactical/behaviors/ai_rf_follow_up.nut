@@ -103,7 +103,8 @@ this.ai_rf_follow_up <- ::inherit("scripts/ai/tactical/behavior", {
 
 			foreach (ally in allies)
 			{
-				if (!ally.hasZoneOfControl())
+				// Known allies include the entity itself
+				if (ally.getID() == _entity.getID() || !ally.hasZoneOfControl())
 				{
 					continue;
 				}
