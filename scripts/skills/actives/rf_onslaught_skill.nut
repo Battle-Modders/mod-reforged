@@ -83,7 +83,13 @@ this.rf_onslaught_skill <- ::inherit("scripts/skills/skill", {
 
 		foreach (ally in ::Tactical.Entities.getInstancesOfFaction(_user.getFaction()))
 		{
-			if (ally.getMoraleState() == ::Const.MoraleState.Fleeing ||	ally.getCurrentProperties().IsStunned || ally.getTile().getDistanceTo(myTile) > this.m.AllyDistanceMax || ally.isNonCombatant())
+			if (ally.isNonCombatant())
+				continue;
+
+			local skill = ally.getSkills().getSkillByID("actives.rf_onslaught");
+			if (skill != null) skill.m.IsSpent = true;
+
+			if (ally.getMoraleState() == ::Const.MoraleState.Fleeing ||	ally.getCurrentProperties().IsStunned || ally.getTile().getDistanceTo(myTile) > this.m.AllyDistanceMax)
 			{
 				continue;
 			}
