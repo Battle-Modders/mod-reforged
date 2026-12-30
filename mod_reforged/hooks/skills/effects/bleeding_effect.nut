@@ -139,6 +139,10 @@
 	{
 		__original();
 		this.m.SkillCount = ::Const.SkillCounter;
+
+		// The original function removes the effect if it is resisted
+		if (!this.isGarbage())
+			this.RF_checkMoraleFromStacks();
 	}}.onAdded;
 
 	q.onRefresh = @() { function onRefresh()
@@ -171,9 +175,19 @@
 
 		this.m.SkillCount = ::Const.SkillCounter;
 
-		if (++this.m.StacksThisTurn == this.getStacksForMoraleCheck())
-			actor.checkMorale(-1, ::Const.Morale.OnHitBaseDifficulty * (1.0 - actor.getHitpoints() / actor.getHitpointsMax()));
+		this.m.StacksThisTurn++;
+		this.RF_checkMoraleFromStacks();
 	}}.onRefresh;
+
+	// Is called after each new stack and triggers a morale check for the one that reaches the threshold
+	q.RF_checkMoraleFromStacks <- { function RF_checkMoraleFromStacks()
+	{
+		if (this.m.StacksThisTurn != this.getStacksForMoraleCheck())
+			return;
+
+		local actor = this.getContainer().getActor();
+		actor.checkMorale(-1, ::Const.Morale.OnHitBaseDifficulty * (1.0 - actor.getHitpoints() / actor.getHitpointsMax()));
+	}}.RF_checkMoraleFromStacks;
 
 	q.onTurnStart = @() { function onTurnStart()
 	{
