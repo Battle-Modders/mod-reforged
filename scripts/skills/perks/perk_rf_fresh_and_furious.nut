@@ -107,7 +107,7 @@ this.perk_rf_fresh_and_furious <- ::inherit("scripts/skills/skill", {
 		{
 			this.m.IsSpent = true;
 			local actor = this.getContainer().getActor();
-			actor.setActionPoints(::Math.min(actor.getActionPointsMax(), actor.getActionPoints() + this.m.UsedSkillAPCost * this.m.ActionPointsRecoveredPct));
+			actor.setActionPoints(this.getRefundedActionPoints(actor.getActionPoints(), this.m.UsedSkillAPCost));
 		}
 	}
 
@@ -115,10 +115,17 @@ this.perk_rf_fresh_and_furious <- ::inherit("scripts/skills/skill", {
 	function onCostsPreview( _costsPreview )
 	{
 		local actor = this.getContainer().getActor();
-		if (!this.m.IsSpent && !this.m.RequiresRecover && actor.isPreviewing() && actor.getPreviewSkill() != null && actor.getPreviewSkill().getActionPointCost() != 0)
+		// Recover never gets a refund, see onAnySkillExecuted
+		if (!this.m.IsSpent && !this.m.RequiresRecover && actor.isPreviewing() && actor.getPreviewSkill() != null && actor.getPreviewSkill().getID() != "actives.recover" && actor.getPreviewSkill().getActionPointCost() != 0)
 		{
-			_costsPreview.actionPointsPreview += ::Math.floor(actor.getPreviewSkill().getActionPointCost() * this.m.ActionPointsRecoveredPct);
+			_costsPreview.actionPointsPreview = this.getRefundedActionPoints(_costsPreview.actionPointsPreview, actor.getPreviewSkill().getActionPointCost());
 		}
+	}
+
+	// Shared by the refund and its preview, so that both always give the same result. The refund is rounded down.
+	function getRefundedActionPoints( _actionPoints, _skillCost )
+	{
+		return ::Math.min(this.getContainer().getActor().getActionPointsMax(), _actionPoints + ::Math.floor(_skillCost * this.m.ActionPointsRecoveredPct));
 	}
 
 	function onTurnStart()
