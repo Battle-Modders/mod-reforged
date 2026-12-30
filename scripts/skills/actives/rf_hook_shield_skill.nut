@@ -63,7 +63,7 @@ this.rf_hook_shield_skill <- ::inherit("scripts/skills/skill", {
 			id = 11,
 			type = "text",
 			icon = "ui/icons/special.png",
-			text = ::Reforged.Mod.Tooltips.parseString("Once per [turn|Concept.Turn], the second successful use against the same target refunds all of its [Action Point|Concept.ActionPoints] cost")
+			text = ::Reforged.Mod.Tooltips.parseString("Once per [turn|Concept.Turn], the second successful use against the same target immediately after the first refunds all of its [Action Point|Concept.ActionPoints] cost")
 		});
 
 		ret.push({
@@ -198,6 +198,30 @@ this.rf_hook_shield_skill <- ::inherit("scripts/skills/skill", {
 	function onTurnStart()
 	{
 		this.m.IsSpent = false;
+		this.m.LastTargetID = null;
+	}
+
+	// Anything else done between the two uses forfeits the refund
+	function onAnySkillExecuted( _skill, _targetTile, _targetEntity, _forFree )
+	{
+		// Free uses are triggered by other effects, they aren't actions of their own
+		if (!_forFree && (_skill != this || _targetEntity == null || _targetEntity.getID() != this.m.LastTargetID))
+			this.m.LastTargetID = null;
+	}
+
+	function onMovementFinished()
+	{
+		this.m.LastTargetID = null;
+	}
+
+	function onPayForItemAction( _skill, _items )
+	{
+		this.m.LastTargetID = null;
+	}
+
+	function onWaitTurn()
+	{
+		this.m.LastTargetID = null;
 	}
 
 	function onGetHitFactors( _skill, _targetTile, _tooltip )
