@@ -42,16 +42,23 @@
 	q.onVerifyTarget = @(__original) { function onVerifyTarget( _originTile, _targetTile )
 	{
 		local ret = __original(_originTile, _targetTile);
-		if (ret && _targetTile.getEntity().getSkills().hasSkill("effects.taunted"))	return false;
-		return ret;
+		if (!ret)
+			return ret;
+
+		// Without a living taunter the effect does nothing anymore, but stays until the target's turn ends
+		local tauntEffect = _targetTile.getEntity().getSkills().getSkillByID("effects.taunted");
+		return tauntEffect == null || tauntEffect.getTauntSource() == null;
 	}}.onVerifyTarget;
 
 	q.onUse = @(__original) { function onUse( _user, _targetTile )
 	{
+		local target = _targetTile.getEntity();
+		// onVerifyTarget only allows a taunted target if its taunter is dead. The leftover effect would block the new one.
+		target.getSkills().removeByID("effects.taunted");
+
 		local ret = __original(_user, _targetTile);
 		if (!ret) return ret;
 
-		local target = _targetTile.getEntity();
 		if (this.getContainer().getActor().getTile().getDistanceTo(_targetTile) <= this.m.MaxRangeForDefenseDebuff)
 		{
 			local tauntEffect = target.getSkills().getSkillByID("effects.taunted");
