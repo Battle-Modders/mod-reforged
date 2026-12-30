@@ -16,6 +16,13 @@
 		this.getSkills().add(::new("scripts/skills/special/rf_naked"));
 	}}.onInit;
 
+	// Brothers keep their object between battles, unlike other actors, so we have to clear the damage of the previous one
+	q.onCombatStart = @(__original) { function onCombatStart()
+	{
+		this.m.RF_DamageReceived = { Total = 0.0 };
+		__original();
+	}}.onCombatStart;
+
 	q.addXP = @(__original) { function addXP( _xp, _scale = true )
 	{
 		if (::Reforged.Config.XPOverride)
