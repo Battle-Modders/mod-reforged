@@ -125,7 +125,7 @@ this.perk_rf_fresh_and_furious <- ::inherit("scripts/skills/skill", {
 	{
 		this.m.IsSpent = false;
 
-		if (this.getContainer().getActor().getFatigue() < this.m.FatigueThreshold * this.getContainer().getActor().getFatigueMax())
+		if (!this.m.RequiresRecover && this.getContainer().getActor().getFatigue() < this.m.FatigueThreshold * this.getContainer().getActor().getFatigueMax())
 		{
 			this.m.Icon = ::Const.Perks.findById(this.getID()).Icon;
 			this.m.IconMini = this.m.IconMiniBackup;
