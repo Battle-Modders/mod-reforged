@@ -120,6 +120,11 @@ this.rf_oathtakers_take_oaths_in_regular_origins_event <- ::inherit("scripts/eve
 		{
 			if (bro.getBackground().getID() == "background.paladin")
 			{
+				// Vanilla checks this only after isValid and then retries just once, so we wait here until the event can really fire.
+				// Setting the flag later instead, e.g. in onPrepare, would schedule such a retry during every update until then.
+				if (!::World.Events.canFireEvent(true, true))
+					return false;
+
 				::World.Flags.set(flagID, currentDay);
 				return true;
 			}
