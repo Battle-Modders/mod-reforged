@@ -77,6 +77,12 @@ this.ai_rf_blitzkrieg <- ::inherit("scripts/ai/tactical/behavior", {
 				continue;
 			}
 
+			// Same conditions as in the skill
+			if (ally.isNonCombatant() || ally.getFatigueMax() - ally.getFatigue() < 10)
+			{
+				continue;
+			}
+
 			local allyTile = ally.getTile();
 
 			if (allyTile.getDistanceTo(myTile) > 4 || ally.getCurrentProperties().IsStunned || ally.getMoraleState() == ::Const.MoraleState.Fleeing || ally.getSkills().hasSkill("effects.adrenaline"))
