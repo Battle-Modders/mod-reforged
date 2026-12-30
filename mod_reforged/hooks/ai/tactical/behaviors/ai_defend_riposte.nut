@@ -8,7 +8,7 @@
 		{
 			// Don't use Riposte if you have the En Garde perk which can be used to trigger it for free
 			local engarde = _entity.getSkills().getSkillByID("actives.rf_en_garde_toggle");
-			if (engarde != null && !engarde.pickSkill() != null)
+			if (engarde != null && engarde.pickSkill() != null)
 			{
 				score = ::Const.AI.Behavior.Score.Zero;
 			}
