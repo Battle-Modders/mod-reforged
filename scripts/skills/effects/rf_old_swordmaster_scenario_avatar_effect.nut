@@ -1,7 +1,7 @@
 this.rf_old_swordmaster_scenario_avatar_effect <- ::inherit("scripts/skills/effects/rf_old_swordmaster_scenario_abstract_effect", {
 	m = {
 		OldAgeStartDays = 30,
-		NumRecruitsRequired = 5,
+		NumRecruitsRequired = 5, // Includes the avatar
 		DaysWithoutRecruits = 0,
 		DaysWithoutRecruitsMax = 15,
 		MaxMalus = 30
@@ -98,7 +98,7 @@ this.rf_old_swordmaster_scenario_avatar_effect <- ::inherit("scripts/skills/effe
 				id = 21,
 				type = "text",
 				icon = "ui/icons/warning.png",
-				text = "The campaign will end if a total of " + ::MSU.Text.colorNegative(this.m.DaysWithoutRecruitsMax) + " days pass with fewer than " + ::MSU.Text.colorNegative(this.m.NumRecruitsRequired) + " recruits in your company. Currently " + ::MSU.Text.colorNegative(this.m.DaysWithoutRecruits) + " such days have passed"
+				text = "The campaign will end if a total of " + ::MSU.Text.colorNegative(this.m.DaysWithoutRecruitsMax) + " days pass with fewer than " + ::MSU.Text.colorNegative(this.m.NumRecruitsRequired - 1) + " students in your company. Currently " + ::MSU.Text.colorNegative(this.m.DaysWithoutRecruits) + " such days have passed"
 			});
 		}		
 
