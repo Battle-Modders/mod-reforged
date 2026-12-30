@@ -3,6 +3,12 @@ this.rf_whimpering_veil_effect <- ::inherit("scripts/skills/skill", {
 		LastFrameApplied = 0,
 		IsBlockingDamage = false,
 
+		// The last attack that required morale checks, and its result
+		LastAttackerID = null,
+		LastSkillID = null,
+		LastSkillCounter = null,
+		IsLastAttackBlocked = false,
+
 		MoraleStateRequired = ::Const.MoraleState.Confident
 	},
 	function create()
@@ -40,26 +46,31 @@ this.rf_whimpering_veil_effect <- ::inherit("scripts/skills/skill", {
 
 	function onBeforeDamageReceived( _attacker, _skill, _hitInfo, _properties )
 	{
-		// onBeforeDamageReceived is called from bulidPropertiesForBeingHit which can be called
-		// even outside an attack. Therefore, the MV_CurrentAttackInfo check here ensures that
-		// we only do the subsequent logic during an actual attack.
-		if (::Tactical.State.MV_getCurrentAttackInfo() == null || _attacker == null || _skill == null || !this.isSkillValid(_skill))
-			return;
-
-		if (this.m.LastFrameApplied == ::Time.getFrame())
-			return;
-
 		this.m.IsBlockingDamage = false;
 
-		local numMoraleChecks = this.getNumMoraleChecksRequired(_attacker);
-		for (local i = 0; i < numMoraleChecks; i++)
+		if (_attacker == null || _skill == null || !this.isSkillValid(_skill))
+			return;
+
+		local attackInfo = ::Tactical.State.MV_getCurrentAttackInfo();
+		// The current attack info can belong to an outer attack, e.g. when the attacker is using Riposte
+		if (attackInfo != null && ::MSU.isEqual(attackInfo.User, _attacker) && ::MSU.isEqual(attackInfo.Target, this.getContainer().getActor()))
 		{
-			if (!_attacker.checkMorale(0, ::Const.Morale.RallyBaseDifficulty))
-			{
-				_properties.DamageReceivedTotalMult = 0.0;
-				this.m.IsBlockingDamage = true;
-				return;
-			}
+			this.m.LastAttackerID = _attacker.getID();
+			this.m.LastSkillID = _skill.getID();
+			this.m.LastSkillCounter = ::Const.SkillCounter;
+			this.m.IsLastAttackBlocked = !this.passMoraleChecks(_attacker);
+		}
+		// Some skills deal additional damage after skill.attackEntity has returned, e.g. the second hit of Split Man.
+		// Such damage shares the result of the attack it belongs to. Any other damage outside an attack isn't blocked.
+		else if (this.m.LastSkillCounter != ::Const.SkillCounter || this.m.LastAttackerID != _attacker.getID() || this.m.LastSkillID != _skill.getID())
+		{
+			return;
+		}
+
+		if (this.m.IsLastAttackBlocked)
+		{
+			_properties.DamageReceivedTotalMult = 0.0;
+			this.m.IsBlockingDamage = true;
 		}
 	}
 
@@ -69,6 +80,11 @@ this.rf_whimpering_veil_effect <- ::inherit("scripts/skills/skill", {
 			return;
 
 		this.m.IsBlockingDamage = false;
+
+		// Show the feedback only once when several hits are blocked at the same time
+		if (this.m.LastFrameApplied == ::Time.getFrame())
+			return;
+
 		this.m.LastFrameApplied = ::Time.getFrame();
 
 		local actor = this.getContainer().getActor();
@@ -175,6 +191,17 @@ this.rf_whimpering_veil_effect <- ::inherit("scripts/skills/skill", {
 			ret++;
 		}
 		return ret;
+	}
+
+	function passMoraleChecks( _attacker )
+	{
+		local numMoraleChecks = this.getNumMoraleChecksRequired(_attacker);
+		for (local i = 0; i < numMoraleChecks; i++)
+		{
+			if (!_attacker.checkMorale(0, ::Const.Morale.RallyBaseDifficulty))
+				return false;
+		}
+		return true;
 	}
 
 	function isSkillValid( _skill )
