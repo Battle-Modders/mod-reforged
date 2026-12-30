@@ -52,7 +52,7 @@ this.rf_swordmaster_tackle_skill <- ::inherit("scripts/skills/actives/rf_swordma
 				id = 10,
 				type = "text",
 				icon = "ui/icons/warning.png",
-				text = ::MSU.Text.colorNegative("Requires an attack that exerts [zone of control|Concept.ZoneOfControl]")
+				text = ::Reforged.Mod.Tooltips.parseString(::MSU.Text.colorNegative("Requires an attack that exerts [zone of control|Concept.ZoneOfControl]"))
 			});
 		}
 

@@ -57,7 +57,7 @@ this.rf_swordmaster_push_through_skill <- ::inherit("scripts/skills/actives/line
 				id = 11,
 				type = "text",
 				icon = "ui/icons/warning.png",
-				text = ::MSU.Text.colorNegative("Requires an attack that exerts [zone of control|Concept.ZoneOfControl]")
+				text = ::Reforged.Mod.Tooltips.parseString(::MSU.Text.colorNegative("Requires an attack that exerts [zone of control|Concept.ZoneOfControl]"))
 			});
 		}
 

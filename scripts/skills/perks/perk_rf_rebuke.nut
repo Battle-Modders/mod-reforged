@@ -49,7 +49,7 @@ this.perk_rf_rebuke <- ::inherit("scripts/skills/skill", {
 				id = 11,
 				type = "text",
 				icon = "ui/icons/fatigue.png",
-				text = "The attack will build [Fatigue|Concept.Fatigue] unless you pass a [morale check|Concept.Morale]"
+				text = ::Reforged.Mod.Tooltips.parseString("The attack will build [Fatigue|Concept.Fatigue] unless you pass a [morale check|Concept.Morale]")
 			});
 		}
 
