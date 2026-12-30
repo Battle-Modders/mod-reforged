@@ -704,6 +704,9 @@ this.rf_draugr <- ::inherit("scripts/entity/tactical/actor", {
 
 		foreach (t in ::MSU.Tile.getNeighbors(tile))
 		{
+			if (!t.IsOccupiedByActor)
+				continue;
+
 			local otherActor = t.getEntity();
 			local numEnemies = t.getZoneOfControlCountOtherThan(otherActor.getAlliedFactions());
 
