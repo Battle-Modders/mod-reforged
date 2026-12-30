@@ -77,6 +77,11 @@ this.rf_adjust_dented_armor_ally_skill <- ::inherit("scripts/skills/skill", {
 		return true;
 	}
 
+	function isUsable()
+	{
+		return this.skill.isUsable() && !this.getContainer().getActor().isEngagedInMelee();
+	}
+
 	function onVerifyTarget( _originTile, _targetTile )
 	{
 		if (!this.skill.onVerifyTarget(_originTile, _targetTile))
@@ -91,7 +96,7 @@ this.rf_adjust_dented_armor_ally_skill <- ::inherit("scripts/skills/skill", {
 			return false;
 		}
 
-		if (target.getSkills().hasSkill("effects.rf_dented_armor"))
+		if (!target.isEngagedInMelee() && target.getSkills().hasSkill("effects.rf_dented_armor"))
 		{
 			return true;
 		}
