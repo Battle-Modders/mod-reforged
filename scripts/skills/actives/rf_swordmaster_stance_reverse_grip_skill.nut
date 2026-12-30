@@ -22,7 +22,8 @@ this.rf_swordmaster_stance_reverse_grip_skill <- ::inherit("scripts/skills/activ
 	{
 		local ret = this.rf_swordmaster_stance_abstract_skill.getTooltip();
 
-		if (::MSU.isEqual(this.getContainer().getActor(), ::MSU.getDummyPlayer()))
+		local weapon = this.getContainer().getActor().getMainhandItem();
+		if (weapon == null || ::MSU.isEqual(this.getContainer().getActor(), ::MSU.getDummyPlayer()))
 		{
 			ret.push({
 				id = 10,
@@ -33,7 +34,7 @@ this.rf_swordmaster_stance_reverse_grip_skill <- ::inherit("scripts/skills/activ
 		}
 		else
 		{
-			local skillsString = this.getContainer().getActor().getMainhandItem().isItemType(::Const.Items.ItemType.TwoHanded) ? "[$ $|Skill+cudgel_skill] and [$ $|Skill+strike_down_skill]" : "[$ $|Skill+bash] and [$ $|Skill+knock_out]";
+			local skillsString = weapon.isItemType(::Const.Items.ItemType.TwoHanded) ? "[$ $|Skill+cudgel_skill] and [$ $|Skill+strike_down_skill]" : "[$ $|Skill+bash] and [$ $|Skill+knock_out]";
 			ret.push({
 				id = 10,
 				type = "text",
