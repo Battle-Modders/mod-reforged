@@ -17,6 +17,9 @@ this.rf_covered_by_ally_effect <- ::inherit("scripts/skills/skill", {
 		this.m.Overlay = "rf_covered_by_ally_effect";
 		this.m.SoundOnUse = [];
 		this.m.Type = ::Const.SkillType.StatusEffect;
+		// Must update after the effects that set IsRooted and IsStunned during the same update.
+		// Last is not enough because the vanilla oath_of_fortification_warning, which sets IsRooted, has that order.
+		this.m.Order = ::Const.SkillOrder.VeryLast;
 		this.m.IsRemovedAfterBattle = true;
 	}
 
@@ -66,6 +69,8 @@ this.rf_covered_by_ally_effect <- ::inherit("scripts/skills/skill", {
 				this.m.CoverProvider.getSkills().remove(skill);
 			}
 		}
+		// This function can run more than once. Without this, a later run could end a new cover given by the same provider.
+		this.setCoverProvider(null);
 
 		this.getContainer().removeByID("actives.rf_move_under_cover");
 	}

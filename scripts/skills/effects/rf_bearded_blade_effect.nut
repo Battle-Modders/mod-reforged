@@ -37,7 +37,8 @@ this.rf_bearded_blade_effect <- ::inherit("scripts/skills/skill", {
 		return ret;
 	}
 
-	function onUpdate( _properties )
+	// Not in onUpdate because other effects set IsStunned there, some of them after this one
+	function onAfterUpdate( _properties )
 	{
 		if (_properties.IsStunned || this.getContainer().getActor().getMoraleState() == ::Const.MoraleState.Fleeing)
 			this.removeSelf();

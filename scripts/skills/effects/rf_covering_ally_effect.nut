@@ -18,6 +18,9 @@ this.rf_covering_ally_effect <- ::inherit("scripts/skills/skill", {
 		this.m.IconMini = "rf_covering_ally_effect_mini";
 		this.m.Overlay = "rf_covering_ally_effect";
 		this.m.Type = ::Const.SkillType.StatusEffect;
+		// Must update after the effects that set IsRooted and IsStunned during the same update.
+		// Last is not enough because the vanilla oath_of_fortification_warning, which sets IsRooted, has that order.
+		this.m.Order = ::Const.SkillOrder.VeryLast;
 		this.m.IsRemovedAfterBattle = true;
 	}
 
