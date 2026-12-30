@@ -37,7 +37,8 @@ this.rf_centurion_command_effect <- ::inherit("scripts/skills/skill", {
 		local myTile = actor.getTile();
 		foreach (ally in ::Tactical.Entities.getAlliedActors(actor.getFaction(), myTile, 6))
 		{
-			if (ally.getSkills().hasSkill("perk.rf_centurion"))
+			// The last update of the allies during the death of the leader happens while the leader is still on the map
+			if (!ally.isDying() && ally.getSkills().hasSkill("perk.rf_centurion"))
 			{
 				this.m.IsHidden = false;
 				_properties.Initiative += this.m.InitiativeBonus;

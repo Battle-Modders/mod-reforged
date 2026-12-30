@@ -53,7 +53,8 @@ this.rf_legatus_command_effect <- ::inherit("scripts/skills/skill", {
 		local myTile = actor.getTile();
 		foreach (ally in ::Tactical.Entities.getAlliedActors(actor.getFaction(), myTile, 8))
 		{
-			if (ally.getSkills().hasSkill("perk.rf_legatus"))
+			// The last update of the allies during the death of the leader happens while the leader is still on the map
+			if (!ally.isDying() && ally.getSkills().hasSkill("perk.rf_legatus"))
 			{
 				this.m.IsHidden = false;
 				_properties.DamageTotalMult *= this.m.DamageMult;

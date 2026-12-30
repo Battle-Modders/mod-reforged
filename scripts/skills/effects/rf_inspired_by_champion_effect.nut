@@ -41,7 +41,7 @@ this.rf_inspired_by_champion_effect <- ::inherit("scripts/skills/skill", {
 
 		foreach (ally in allies)
 		{
-			if (ally.getID() == actor.getID() || !ally.isPlacedOnMap() || ally.getTile().getDistanceTo(myTile) > 4 || this.getContainer().getActor().getBravery() >= ally.getBravery())
+			if (ally.getID() == actor.getID() || !ally.isPlacedOnMap() || ally.isDying() || ally.getTile().getDistanceTo(myTile) > 4 || this.getContainer().getActor().getBravery() >= ally.getBravery())
 			{
 				continue;
 			}

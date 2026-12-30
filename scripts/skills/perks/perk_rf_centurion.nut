@@ -27,9 +27,4 @@ this.perk_rf_centurion <- ::inherit("scripts/skills/skill", {
 	{
 		this.updateAllies();
 	}
-
-	function onDeath( _fatalityType )
-	{
-		this.updateAllies();
-	}
 });

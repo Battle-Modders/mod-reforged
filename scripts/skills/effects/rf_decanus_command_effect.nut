@@ -39,7 +39,8 @@ this.rf_decanus_command_effect <- ::inherit("scripts/skills/skill", {
 		local myTile = actor.getTile();
 		foreach (ally in ::Tactical.Entities.getAlliedActors(actor.getFaction(), myTile, 4))
 		{
-			if (ally.getSkills().hasSkill("perk.rf_decanus"))
+			// The last update of the allies during the death of the leader happens while the leader is still on the map
+			if (!ally.isDying() && ally.getSkills().hasSkill("perk.rf_decanus"))
 			{
 				this.m.IsHidden = false;
 				shieldwall.m.ActionPointCost = 0;
