@@ -61,6 +61,44 @@ this.rf_zombie_orc_warlord <- ::inherit("scripts/entity/tactical/enemies/rf_zomb
 		this.m.Skills.add(::new("scripts/skills/perks/perk_stalwart"));
 	}
 
+	function onDamageReceived( _attacker, _skill, _hitInfo )
+	{
+		if (this.m.IsHeadless)
+		{
+			_hitInfo.BodyPart = ::Const.BodyPart.Body;
+			_hitInfo.BodyDamageMult = 1.0;
+		}
+
+		return this.rf_zombie_orc.onDamageReceived(_attacker, _skill, _hitInfo);
+	}
+
+	// Same as vanilla zombie_knight. The other zombie orcs don't need this because they can't rise after a decapitation.
+	function onResurrected( _info )
+	{
+		this.rf_zombie_orc.onResurrected(_info);
+
+		if (!_info.IsHeadAttached)
+		{
+			this.m.IsHeadless = true;
+			this.m.Name = "Headless " + ::Const.Strings.EntityName[this.m.Type];
+			this.m.Items.unequip(this.m.Items.getItemAtSlot(::Const.ItemSlot.Head));
+			this.m.Sound[::Const.Sound.ActorEvent.DamageReceived] = [];
+			this.m.Sound[::Const.Sound.ActorEvent.Death] = [];
+			this.m.Sound[::Const.Sound.ActorEvent.Resurrect] = [];
+			this.m.Sound[::Const.Sound.ActorEvent.Idle] = [];
+			this.getSprite("head").setBrush("zombify_no_head");
+			this.getSprite("head").Saturation = 1.0;
+			this.getSprite("head").Color = ::createColor("#ffffff");
+			this.getSprite("injury").Visible = false;
+			this.getSprite("status_rage").resetBrush();
+			this.getSprite("tattoo_head").resetBrush();
+			this.getSprite("helmet").Visible = false;
+			this.getSprite("helmet_damage").Visible = false;
+			this.getSprite("body_blood").Visible = false;
+			this.getSprite("dirt").Visible = false;
+		}
+	}
+
 	function assignRandomEquipment()
 	{
 		this.assignRandomEquipmentFromScript("scripts/entity/tactical/enemies/orc_warlord");
