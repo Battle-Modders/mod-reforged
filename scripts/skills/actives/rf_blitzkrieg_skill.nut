@@ -50,7 +50,7 @@ this.rf_blitzkrieg_skill <- ::inherit("scripts/skills/skill", {
 			text = "Cannot be used more than once per day (company-wide)"
 		});
 
-		if (this.m.IsSpent)
+		if (this.isSpent())
 		{
 			ret.push({
 				id = 22,
@@ -63,9 +63,29 @@ this.rf_blitzkrieg_skill <- ::inherit("scripts/skills/skill", {
 		return ret;
 	}
 
+	// m.IsSpent isn't saved and is unknown to a brother who gets this skill later on the same day.
+	// So for the player's company we also store the day of the last use.
+	function isSpent()
+	{
+		if (this.m.IsSpent)
+			return true;
+
+		if (!this.isLimitedByCompany(this.getContainer().getActor()))
+			return false;
+
+		local flags = ::World.Statistics.getFlags();
+		return flags.has("RF_BlitzkriegLastUsedDay") && flags.get("RF_BlitzkriegLastUsedDay") == ::World.getTime().Days;
+	}
+
+	// There is no World.State in scenarios
+	function isLimitedByCompany( _actor )
+	{
+		return _actor.isPlayerControlled() && ("State" in ::World) && ::World.State != null;
+	}
+
 	function isUsable()
 	{
-		return !this.m.IsSpent && this.skill.isUsable();
+		return !this.isSpent() && this.skill.isUsable();
 	}
 
 	function onUse( _user, _targetTile )
@@ -80,6 +100,9 @@ this.rf_blitzkrieg_skill <- ::inherit("scripts/skills/skill", {
 				local skill = bro.getSkills().getSkillByID("actives.rf_blitzkrieg");
 				if (skill != null) skill.m.IsSpent = true;
 			}
+
+			if (this.isLimitedByCompany(_user))
+				::World.Statistics.getFlags().set("RF_BlitzkriegLastUsedDay", ::World.getTime().Days);
 		}
 
 		local myTile = _user.getTile();
@@ -116,5 +139,7 @@ this.rf_blitzkrieg_skill <- ::inherit("scripts/skills/skill", {
 	function onNewMorning()
 	{
 		this.m.IsSpent = false;
+		// This event comes shortly after midnight, so a use between the two has the same day number as the new day
+		::World.Statistics.getFlags().remove("RF_BlitzkriegLastUsedDay");
 	}
 });
