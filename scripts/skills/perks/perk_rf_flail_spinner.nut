@@ -59,18 +59,23 @@ this.perk_rf_flail_spinner <- ::inherit("scripts/skills/skill", {
 
 	function trySpinFlail( _tag )
 	{
-		if (!_tag.User.isAlive() || !_tag.TargetEntity.isAlive() || ::MSU.isNull(_tag.Skill.getContainer()))
-			return;
+		local canAttack = _tag.User.isAlive() && _tag.TargetEntity.isAlive() && !::MSU.isNull(_tag.Skill.getContainer());
 
 		// If the skill is already executing, we wait for it to complete that first.
-		if (_tag.Skill.RF_isExecuting())
+		if (canAttack && _tag.Skill.RF_isExecuting())
 		{
 			::Time.scheduleEvent(::TimeUnit.Virtual, 1, _tag.Callback, _tag);
 			return;
 		}
 
-		this.doSpinAttack(_tag.Skill, _tag.User, _tag.TargetEntity, _tag.TargetTile);
-		this.getContainer().setBusy(false);
+		// Every skill event resets the BusyStack of the container to 0 (vanilla and MSU). So it may be 0 already, and
+		// it is 0 after the attack. Lowering it then would leave it at -1, which counts as busy.
+		local container = _tag.User.getSkills();
+		if (container.isBusy())
+			container.setBusy(false);
+
+		if (canAttack)
+			this.doSpinAttack(_tag.Skill, _tag.User, _tag.TargetEntity, _tag.TargetTile);
 	}
 
 	function doSpinAttack( _skill, _user, _targetEntity, _targetTile )
