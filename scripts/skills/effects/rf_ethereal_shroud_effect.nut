@@ -43,7 +43,7 @@ this.rf_ethereal_shroud_effect <- ::inherit("scripts/skills/skill", {
 		// Invalid are the "Pure" undead units i.e. those who aren't affected by Fatigue.
 		// This is because vanil has the "undead" flag even on stuff like ghouls.
 		if (_attacker.getFlags().has("undead"))
-			return _attacker.getCurrentProperties().FatigueEffectMult != 1.0;
+			return _attacker.getCurrentProperties().FatigueEffectMult != 0.0;
 
 		return true;
 	}
