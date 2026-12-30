@@ -32,7 +32,7 @@
 			id = 20,
 			type = "text",
 			icon = "ui/icons/warning.png",
-			text = "Will expire upon switching your weapon or moving" + (maxTilesAllowed == 0 ? "" : "more than " + maxTilesAllowed + " tile(s)")
+			text = "Will expire upon switching your weapon or moving" + (maxTilesAllowed == 0 ? "" : " more than " + maxTilesAllowed + " tile(s)")
 		});
 
 		return ret;
