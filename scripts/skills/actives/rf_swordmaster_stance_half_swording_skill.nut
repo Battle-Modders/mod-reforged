@@ -51,7 +51,9 @@ this.rf_swordmaster_stance_half_swording_skill <- ::inherit("scripts/skills/acti
 
 	function onUpdate( _properties )
 	{
-		if (!this.m.IsOn) return;
+		// A disarmed character doesn't get the Reach of their weapon, so there is nothing to lose
+		if (!this.m.IsOn || this.getContainer().getActor().isDisarmed())
+			return;
 
 		local weapon = this.getContainer().getActor().getMainhandItem();
 		if (weapon != null)	_properties.Reach -= ::Math.floor(weapon.getReach() * 0.5);
