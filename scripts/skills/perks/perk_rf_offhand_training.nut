@@ -47,7 +47,8 @@ this.perk_rf_offhand_training <- ::inherit("scripts/skills/skill", {
 		if (this.m.IsSpent || _forFree || !::Tactical.TurnSequenceBar.isActiveEntity(this.getContainer().getActor()))
 			return;
 
-		if (!::MSU.isNull(_skill.getItem()) && ::MSU.isEqual(_skill.getItem(), this.getContainer().getActor().getOffhandItem()))
+		local offhand = this.getContainer().getActor().getOffhandItem();
+		if (this.isItemValid(offhand) && !::MSU.isNull(_skill.getItem()) && ::MSU.isEqual(_skill.getItem(), offhand))
 		{
 			// Using a net unequips the net and therefore the item of the used skill becomes null
 			// Therefore we must check the item BEFORE use and then flip the member variable for free use AFTER use
@@ -67,7 +68,7 @@ this.perk_rf_offhand_training <- ::inherit("scripts/skills/skill", {
 			return;
 
 		local offhand = this.getContainer().getActor().getOffhandItem();
-		if (offhand != null && offhand.getStaminaModifier() > this.m.StaminaModifierThreshold)
+		if (this.isItemValid(offhand))
 		{
 			foreach (skill in offhand.getSkills())
 			{
@@ -87,5 +88,10 @@ this.perk_rf_offhand_training <- ::inherit("scripts/skills/skill", {
 		this.skill.onCombatFinished();
 		this.m.IsConsumingFreeUse = false;
 		this.m.IsSpent = true;
+	}
+
+	function isItemValid( _item )
+	{
+		return _item != null && _item.getStaminaModifier() > this.m.StaminaModifierThreshold;
 	}
 });
