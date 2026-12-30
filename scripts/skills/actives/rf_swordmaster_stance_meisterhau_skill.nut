@@ -20,7 +20,7 @@ this.rf_swordmaster_stance_meisterhau_skill <- ::inherit("scripts/skills/actives
 
 	function onAdded()
 	{
-		this.toggleOn();
+		this.turnOn();
 	}
 
 	function getTooltip()
@@ -46,7 +46,8 @@ this.rf_swordmaster_stance_meisterhau_skill <- ::inherit("scripts/skills/actives
 		return ret;
 	}
 
-	function toggleOn()
+	// Turns the stance on without re-equipping the weapon. For when no other stance has changed the skills of the weapon.
+	function turnOn()
 	{
 		if (this.m.IsOn)
 			return;
@@ -55,6 +56,15 @@ this.rf_swordmaster_stance_meisterhau_skill <- ::inherit("scripts/skills/actives
 		this.getContainer().add(::new("scripts/skills/actives/rf_swordmaster_tackle_skill"));
 		this.getContainer().add(::new("scripts/skills/actives/rf_swordmaster_kick_skill"));
 		this.getContainer().add(::new("scripts/skills/actives/rf_swordmaster_push_through_skill"));
+	}
+
+	function toggleOn()
+	{
+		if (this.m.IsOn)
+			return;
+
+		this.turnOn();
+		// Re-equip the weapon to get back the skills which the other stances removed from it
 		local weapon = this.getContainer().getActor().getMainhandItem();
 		if (weapon != null)
 		{
@@ -65,8 +75,10 @@ this.rf_swordmaster_stance_meisterhau_skill <- ::inherit("scripts/skills/actives
 
 	function onEquip( _item )
 	{
+		// The weapon was just equipped, so it has its original skills. Re-equipping it from inside this event
+		// would trigger onEquip of the other skills twice, and they would add their perks twice.
 		if (_item.getSlotType() == ::Const.ItemSlot.Mainhand)
-			this.toggleOn();
+			this.turnOn();
 	}
 
 	function toggleOff()
