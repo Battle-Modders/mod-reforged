@@ -45,7 +45,7 @@ this.rf_old_swordmaster_background <- ::inherit("scripts/skills/backgrounds/swor
 	{
 		switch (_collection.getID())
 		{
-			case "pgc.rf_shared":
+			case "pgc.rf_shared_1":
 				return _collection.getMin() + 1;
 
 			case "pgc.rf_weapon":
