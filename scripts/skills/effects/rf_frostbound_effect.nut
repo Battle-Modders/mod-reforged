@@ -54,7 +54,7 @@ this.rf_frostbound_effect <- ::inherit("scripts/skills/skill", {
 		{
 			foreach (a in ::Tactical.Entities.getAllInstancesAsArray())
 			{
-				if (!::MSU.isKindOf(_actor, "rf_draugr") && !_actor.getSkills().hasSkill("special.rf_frostbound_manager"))
+				if (!::MSU.isKindOf(a, "rf_draugr") && !a.getSkills().hasSkill("special.rf_frostbound_manager"))
 				{
 					a.getSkills().add(::new("scripts/skills/special/rf_frostbound_manager"));
 				}
