@@ -81,7 +81,7 @@ this.rf_old_swordmaster_scenario_avatar_effect <- ::inherit("scripts/skills/effe
 					id = 16,
 					type = "text",
 					icon = "ui/icons/initiative.png",
-					text = ::Reforged.Mod.Tooltips.parseString(::MSU.Text.colorizeValue(::Math.floor(-skillMalus * 1.5), {AddSign = true}) + " [Initiative|Concept.Initiative]")
+					text = ::Reforged.Mod.Tooltips.parseString(::MSU.Text.colorizeValue(-::Math.floor(skillMalus * 1.5), {AddSign = true}) + " [Initiative|Concept.Initiative]")
 				},
 				{
 					id = 17,
