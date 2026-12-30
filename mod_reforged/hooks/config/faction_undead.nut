@@ -525,6 +525,7 @@
 ::Reforged.Entities.addTroop(
 	"RF_ZombieHeroBodyguard",
 	::MSU.Table.merge(clone ::Const.World.Spawn.Troops.RF_ZombieHero, {
+		Variant = 0,
 		Row = 2,
 		Script = "scripts/entity/tactical/enemies/rf_zombie_hero_bodyguard"
 	})
