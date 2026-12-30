@@ -33,6 +33,9 @@ local addEntityToMap = ::Tactical.addEntityToMap;
 }}.addEntityToMap;
 
 ::Reforged.HooksMod.hook("scripts/skills/skill", function(q) {
+	// Is called for all actors on the map, including the spawned one. Only the spawned actor is guaranteed to get
+	// a skill_container.update() afterwards. For other actors this only happens if a skill was added to or removed
+	// from their container, so if this function changes the actor in another way it must trigger the update itself.
 	q.onActorSpawned <- { function onActorSpawned( _entity )
 	{
 	}}.onActorSpawned;
@@ -41,9 +44,17 @@ local addEntityToMap = ::Tactical.addEntityToMap;
 ::Reforged.HooksMod.hook("scripts/skills/skill_container", function(q) {
 	q.onActorSpawned <- { function onActorSpawned( _entity )
 	{
+		// Updating every actor for every spawned actor is slow, especially at the start of a combat,
+		// so only the spawned actor is always updated.
+		local isSpawnedActor = ::MSU.isEqual(_entity, this.getActor());
 		this.callSkillsFunction("onActorSpawned", [
 			_entity
-		]);
+		], isSpawnedActor);
+
+		// Skills which were added to or removed from this container during the event are only processed here.
+		// This triggers an update only if there were any.
+		if (!isSpawnedActor)
+			this.collectGarbage();
 	}}.onActorSpawned;
 });
 
