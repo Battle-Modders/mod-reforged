@@ -41,11 +41,16 @@ this.rf_follow_up_proccer <- ::inherit("scripts/skills/skill", {
 					if (!ally.isHiddenToPlayer() || targetTile.IsVisibleForPlayer)
 					{
 						this.getContainer().setBusy(true);
-						allySkill.getContainer().setBusy(true);
+						local allyContainer = allySkill.getContainer();
+						allyContainer.setBusy(true);
 						::Time.scheduleEvent(::TimeUnit.Virtual, 300, function( _proccer ) {
-							allySkill.proc(_targetEntity);
-							allySkill.getContainer().setBusy(false);
-							_proccer.getContainer().setBusy(false);
+							// During the delay the ally can die or lose the effect e.g. by starting to flee
+							if (!::MSU.isNull(allySkill.getContainer()) && !allySkill.isGarbage() && allySkill.getContainer().getActor().isAlive())
+								allySkill.proc(_targetEntity);
+							if (!::MSU.isNull(allyContainer))
+								allyContainer.setBusy(false);
+							if (!::MSU.isNull(_proccer.getContainer()))
+								_proccer.getContainer().setBusy(false);
 						}.bindenv(this), this);
 					}
 					else
