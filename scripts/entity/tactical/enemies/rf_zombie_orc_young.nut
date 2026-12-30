@@ -70,7 +70,14 @@ this.rf_zombie_orc_young <- ::inherit("scripts/entity/tactical/enemies/rf_zombie
 
 		foreach (item in garbage)
 		{
-			this.m.Items.unequip(item);
+			if (item.getCurrentSlotType() == ::Const.ItemSlot.Bag)
+			{
+				this.m.Items.removeFromBag(item);
+			}
+			else
+			{
+				this.m.Items.unequip(item);
+			}
 		}
 	}
 });
