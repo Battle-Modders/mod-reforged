@@ -79,7 +79,7 @@ this.rf_swordmaster_stance_reverse_grip_skill <- ::inherit("scripts/skills/activ
 			return;
 
 		local weapon = this.getContainer().getActor().getMainhandItem();
-		if (weapon != null) _properties.Reach -= ::Math.floor(weapon.getReach() * 0.3);
+		if (weapon != null) _properties.Reach -= ::Math.floor(weapon.getReach() / 3.0);
 	}
 
 	function isUsable()
