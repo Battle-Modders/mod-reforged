@@ -66,8 +66,9 @@ this.perk_rf_whirling_death <- ::inherit("scripts/skills/skill", {
 
 	function onAnySkillExecuted( _skill, _targetTile, _targetEntity, _forFree )
 	{
+		// _targetEntity may already be dead and removed from the map here
 		local user = this.getContainer().getActor();
-		if (!user.isAlive() || _targetEntity == null || !_targetEntity.isAlive())
+		if (!user.isAlive() || _targetEntity == null)
 			return;
 
 		if (!this.isSkillValid(_skill) || this.m.__WhirlingWithSkill != null)
