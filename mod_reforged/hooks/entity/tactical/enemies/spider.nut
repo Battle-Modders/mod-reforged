@@ -98,7 +98,8 @@
 			}
 		}
 
-		if (_killer == null || _killer.getFaction() == ::Const.Faction.Player || _killer.getFaction() == ::Const.Faction.PlayerAnimals)
+		// Spiders hatched from eggs are smaller than others and drop nothing in vanilla
+		if (this.m.Size > 0.75 && (_killer == null || _killer.getFaction() == ::Const.Faction.Player || _killer.getFaction() == ::Const.Faction.PlayerAnimals))
 		{
 			if (::Math.rand(1, 100) <= 10)
 			{
