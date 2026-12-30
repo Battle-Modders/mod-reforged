@@ -165,6 +165,18 @@ this.perk_rf_tempo <- ::inherit("scripts/skills/skill", {
 			this.gainStackIfApplicable(_skill, _targetEntity);
 	}
 
+	// Lose the carried over bonus after the first skill used. If that skill was a valid attack, then gainStackIfApplicable
+	// has already removed the bonus and added the new stacks. We use onAnySkillExecutedFully instead of onAnySkillExecuted
+	// so that attacks with a delayed hit, e.g. Lunge whose damage depends on Initiative, still benefit from the bonus.
+	function onAnySkillExecutedFully( _skill, _targetTile, _targetEntity, _forFree )
+	{
+		if (this.m.HasCarriedOverInitiative && ::Tactical.TurnSequenceBar.isActiveEntity(this.getContainer().getActor()))
+		{
+			this.m.Stacks = 0;
+			this.m.HasCarriedOverInitiative = false;
+		}
+	}
+
 	// Lose all bonus upon equipping an invalid weapon
 	function onEquip( _item )
 	{
