@@ -167,7 +167,7 @@ this.rf_old_swordmaster_scenario_avatar_effect <- ::inherit("scripts/skills/effe
 		if (bros.len() < this.m.NumRecruitsRequired)
 		{
 			this.m.DaysWithoutRecruits++;
-			if (this.m.DaysWithoutRecruits > this.m.DaysWithoutRecruitsMax)
+			if (this.m.DaysWithoutRecruits >= this.m.DaysWithoutRecruitsMax)
 			{
 				::World.Events.fire("event.rf_old_swordmaster_scenario_no_recruits_force_end");
 				return;
