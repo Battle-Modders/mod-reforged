@@ -106,6 +106,8 @@ this.rf_covering_ally_effect <- ::inherit("scripts/skills/skill", {
 				this.m.Ally.getSkills().remove(skill);
 			}
 		}
+		// This function runs again when the skill container collects this effect
+		this.setAlly(null);
 	}
 
 // MSU Functions
