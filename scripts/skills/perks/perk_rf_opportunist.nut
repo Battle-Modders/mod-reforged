@@ -113,6 +113,7 @@ this.perk_rf_opportunist <- ::inherit("scripts/skills/skill", {
 			}
 			else if (actor.getPreviewSkill() != null)
 			{
+				isPrimed = false;
 				if (attacksRemaining != 0 && this.isSkillValid(actor.getPreviewSkill()))
 				{
 					attacksRemaining--;
