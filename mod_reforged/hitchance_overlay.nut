@@ -370,6 +370,9 @@
 		local hasAny = false;
 		foreach (a in ::Tactical.Entities.getAdjacentActors(tile))
 		{
+			if (a.isHiddenToPlayer())
+				continue;
+
 			local aoo = this.getZOCAttack(a, _entity, tile, false);
 			if (aoo == null)
 				continue;
@@ -392,7 +395,7 @@
 
 		foreach (a in ::Tactical.Entities.getAdjacentActors(destTile))
 		{
-			if (a.isAlliedWith(entity))
+			if (a.isAlliedWith(entity) || a.isHiddenToPlayer())
 				continue;
 
 			this.updateForPreviewOnce(a, _tag);
