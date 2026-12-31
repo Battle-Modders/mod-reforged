@@ -22,11 +22,12 @@
 			icon = "ui/icons/vision.png",
 			text = "Has a range of " + ::MSU.Text.colorizeValue(this.getMaxRange()) + " tiles"
 		});
+		// m.Cooldown is the number of turns remaining. The length is hard-coded in onUse.
 		ret.push({
 			id = 20,
 			type = "text",
 			icon = "ui/icons/warning.png",
-			text = ::Reforged.Mod.Tooltips.parseString("Can only be used once every " + ::MSU.Text.colorNegative(this.m.Cooldown) + " [turns|Concept.Turn]")
+			text = ::Reforged.Mod.Tooltips.parseString("Can only be used once every " + ::MSU.Text.colorNegative(2) + " [turns|Concept.Turn]")
 		});
 		return ret;
 	}}.getTooltip;
