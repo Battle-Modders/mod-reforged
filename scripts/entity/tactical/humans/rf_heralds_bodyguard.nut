@@ -89,7 +89,8 @@ this.rf_heralds_bodyguard <- ::inherit("scripts/entity/tactical/human" {
 	function onDeath( _killer, _skill, _tile, _fatalityType )
 	{
 		this.human.onDeath(_killer, _skill, _tile, _fatalityType);
-		if (_tile != null && this.m.HelmetAdornment.SpriteDead != "")
+		// Vanilla only draws the helmet on the corpse if the head is still there and intact.
+		if (_tile != null && this.m.HelmetAdornment.SpriteDead != "" && _fatalityType != ::Const.FatalityType.Decapitated && _fatalityType != ::Const.FatalityType.Smashed)
 		{
 			local decal = _tile.spawnDetail(this.m.HelmetAdornment.SpriteDead, ::Const.Tactical.DetailFlag.Corpse, this.m.IsCorpseFlipped, false, ::Const.Combat.HumanCorpseOffset);
 			decal.Scale = 0.9;
