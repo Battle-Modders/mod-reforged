@@ -53,6 +53,9 @@
 		// {
 		// 	this.m.Skills.add(::new("scripts/skills/perks/perk_bullseye"));
 		// }
+
+		// Reforged
+		this.m.Skills.add(::new("scripts/skills/perks/perk_rotation"));
 	}}.onInit;
 
 	q.onSpawned = @() { function onSpawned()
