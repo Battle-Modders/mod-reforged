@@ -40,6 +40,22 @@
 		}
 	}}.RF_autoNegotiate;
 
+	q.processInput = @(__original) { function processInput( _option )
+	{
+		local oldID = this.m.ActiveScreen == null ? null : this.m.ActiveScreen.ID;
+		local ret = __original(_option);
+
+		// The options of the negotiation screen lead back to it, so we only auto-negotiate when arriving from another screen
+		if (this.m.ActiveScreen != null && this.m.ActiveScreen.ID == "Negotiation" && oldID != "Negotiation")
+		{
+			local n = ::Reforged.Mod.ModSettings.getSetting("AutoNegotiateAttempts").getValue();
+			if (n != 0)
+				this.RF_autoNegotiate(n);
+		}
+
+		return ret;
+	}}.processInput;
+
 	// Is used to "start" a contract so that its home, origin, destination, payment etc.
 	// is fully set and generated.
 	q.RF_fakeStart <- { function RF_fakeStart()
