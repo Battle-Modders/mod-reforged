@@ -5,11 +5,13 @@
 	q.getTooltip = @() { function getTooltip()
 	{
 		local ret = this.skill.getDefaultTooltip();
+		// See getAffectedTiles for the larger area with Take Aim
+		local takeAim = this.getContainer().getSkillByID("effects.rf_take_aim");
 		ret.push({
 			id = 10,
 			type = "text",
-			icon = "ui/icons/special.png",
-			text = "Can hit up to 6 targets"
+			icon = takeAim == null ? "ui/icons/special.png" : ::Reforged.Mod.Tooltips.parseString(::Reforged.NestedTooltips.getNestedSkillImage(takeAim, "entityId:" + this.getContainer().getActor().getID())),
+			text = takeAim == null ? "Can hit up to 6 targets" : "Can hit up to 9 targets at a distance of 2 tiles, or up to 6 targets at a greater distance"
 		});
 
 		local rangedTooltip = this.getRangedTooltip();
