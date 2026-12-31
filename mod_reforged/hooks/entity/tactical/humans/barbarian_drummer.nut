@@ -57,7 +57,10 @@
 
 		foreach (item in this.getItems().getAllItemsAtSlot(::Const.ItemSlot.Bag))
 		{
-			::Reforged.Skills.addMasteryOfEquippedWeapon(this)
+			if (item.isItemType(::Const.Items.ItemType.Weapon))
+			{
+				::Reforged.Skills.addMasteryOfWeapon(this, item);
+			}
 		}
 	}}.onSpawned;
 });
