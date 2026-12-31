@@ -8,11 +8,11 @@
 	q.onTargetHit = @(__original) { function onTargetHit( _skill, _targetEntity, _bodyPart, _damageInflictedHitpoints, _damageInflictedArmor )
 	{
 		__original(_skill, _targetEntity, _bodyPart, _damageInflictedHitpoints, _damageInflictedArmor);
-		if (!_targetEntity.isAlive() || _targetEntity.getArmorMax(_bodyPart) < this.m.MinArmorToDent || this.m.DentArmorSkills.find(_skill.getID()) == null || _targetEntity.getSkills().hasSkill("effects.rf_dented_armor"))
+		if (!_targetEntity.isAlive() || this.m.DentArmorSkills.find(_skill.getID()) == null || _targetEntity.getSkills().hasSkill("effects.rf_dented_armor"))
 			return;
 
 		local armorItem = _bodyPart == ::Const.BodyPart.Head ? _targetEntity.getHeadItem() : _targetEntity.getBodyItem();
-		if (armorItem != null)
+		if (armorItem != null && armorItem.getArmorMax() >= this.m.MinArmorToDent)
 			_targetEntity.getSkills().add(::new("scripts/skills/effects/rf_dented_armor_effect"));
 	}}.onTargetHit;
 
