@@ -10,19 +10,40 @@
 	q.getTooltip = @() { function getTooltip()
 	{
 		local ret = this.getDefaultTooltip();
-		local entityType = ::MSU.isEqual(this.getContainer().getActor(), ::MSU.getDummyPlayer()) ? ::Const.EntityType.SandGolem : this.getContainer().getActor().getType();
+		local actor = this.getContainer().getActor();
+		local isDummy = ::MSU.isEqual(actor, ::MSU.getDummyPlayer());
+		local entityType = isDummy ? ::Const.EntityType.SandGolem : actor.getType();
+		local name = ::Const.Strings.EntityName[entityType];
+		local namePlural = ::Const.Strings.EntityNamePlural[entityType];
+
+		// The dummy player has no getSize function
+		local splitText;
+		switch (isDummy ? 0 : actor.getSize())
+		{
+			case 3:
+				splitText = "one medium and two small " + namePlural + " adjacent to you";
+				break;
+
+			case 2:
+				splitText = "one small " + name + " adjacent to you";
+				break;
+
+			default:
+				splitText = "smaller " + namePlural + " adjacent to you: one medium and two small if you are large, one small if you are medium";
+		}
+
 		ret.extend([
 			{
 				id = 10,
 				type = "text",
 				icon = "ui/icons/special.png",
-				text = format("Will spawn %s%s adjacent to the target", ::Const.Strings.getArticle(::Const.Strings.EntityName[entityType]), ::Const.Strings.EntityName[entityType])
+				text = format("Will spawn %s%s adjacent to the target", ::Const.Strings.getArticle(name), name)
 			},
 			{
 				id = 11,
 				type = "text",
 				icon = "ui/icons/special.png",
-				text = ::Reforged.Mod.Tooltips.parseString("Will reduce your size and spawn two " + ::Const.Strings.EntityNamePlural[entityType] + " of this size adjacent to you")
+				text = "Will reduce your size and spawn " + splitText
 			},
 			{
 				id = 12,
