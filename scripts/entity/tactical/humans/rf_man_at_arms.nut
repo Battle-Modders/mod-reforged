@@ -101,6 +101,7 @@ this.rf_man_at_arms <- ::inherit("scripts/entity/tactical/human" {
 		if (bodyItem != null && !bodyItem.isItemType(::Const.Items.ItemType.Named) && ::Math.rand(1, 100) <= ::Reforged.Config.ArmorAttachmentChance.Tier2)
 		{
 			local armorAttachment = ::Reforged.ItemTable.ArmorAttachmentNorthern.roll({
+				Exclude = ::Reforged.Items.getExcludedArmorAttachmentsForHouse(banner),
 				Apply = function ( _script, _weight )
 				{
 					local conditionModifier = ::ItemTables.ItemInfoByScript[_script].ConditionModifier;
@@ -112,6 +113,8 @@ this.rf_man_at_arms <- ::inherit("scripts/entity/tactical/human" {
 			if (armorAttachment != null)
 				bodyItem.setUpgrade(::new(armorAttachment));
 		}
+
+		::Reforged.Items.matchHouseColors(this, banner);
 	}
 
 	function onSpawned()

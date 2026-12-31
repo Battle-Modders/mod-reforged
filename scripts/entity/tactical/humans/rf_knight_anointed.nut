@@ -91,6 +91,7 @@ this.rf_knight_anointed <- ::inherit("scripts/entity/tactical/human" {
 			if (::Math.rand(1, 100) <= ::Reforged.Config.ArmorAttachmentChance.Tier2)
 			{
 				local armorAttachment = ::Reforged.ItemTable.ArmorAttachmentNorthern.roll({
+					Exclude = ::Reforged.Items.getExcludedArmorAttachmentsForHouse(banner),
 					Apply = function ( _script, _weight )
 					{
 						local conditionModifier = ::ItemTables.ItemInfoByScript[_script].ConditionModifier;
@@ -111,6 +112,8 @@ this.rf_knight_anointed <- ::inherit("scripts/entity/tactical/human" {
 				[1, "scripts/items/helmets/rf_hounskull_bascinet_with_mail"]
 			]).roll()));
 		}
+
+		::Reforged.Items.matchHouseColors(this, banner);
 	}
 
 	function onSpawned()

@@ -98,6 +98,73 @@
 
 		return ret;
 	}
+
+	// Variants of items in the colors of the noble houses with the banners 1 to 10, taken from `colorMatchEquipment` of
+	// the vanilla Knight. `null` means that no variant fits the house. Vanilla never gives such an item to its Knights.
+	HouseVariants = {
+		["armor.body.green_coat_of_plates"] = [126, 126, 125, 124, 43, 126, 43, 126, 124, 43],
+		["armor.body.heraldic_mail"] = [121, 121, 119, 121, 120, 36, 120, 119, 36, 120],
+		["armor.head.full_helm"] = [150, 150, 151, 183, 149, 148, 4, 151, 183, 149],
+		["armor.head.heraldic_mail"] = [264, 264, 265, 263, 266, 53, 262, 265, 263, 262],
+		["armor.head.sallet_green"] = [260, 260, 258, 257, 259, 261, 261, 258, 257, 49],
+		["armor_upgrade.heraldic_plates"] = [null, null, 17, 16, null, 14, 18, null, 16, 18]
+	},
+
+	function getHouseVariant( _itemID, _banner )
+	{
+		if (!(_itemID in this.HouseVariants) || _banner < 1 || _banner > this.HouseVariants[_itemID].len())
+			return null;
+
+		return this.HouseVariants[_itemID][_banner - 1];
+	}
+
+	// Returns an array for the `Exclude` option of ::Reforged.ItemTable.ArmorAttachmentNorthern.roll, or null.
+	function getExcludedArmorAttachmentsForHouse( _banner )
+	{
+		if (this.getHouseVariant("armor_upgrade.heraldic_plates", _banner) != null)
+			return null;
+
+		return ["scripts/items/armor_upgrades/heraldic_plates_upgrade"];
+	}
+
+	// Vanilla's `colorMatchEquipment` only exists in the Knight, rolls the surcoat again and
+	// requires both a body armor and a helmet, so we can't use it for all noble units.
+	function matchHouseColors( _entity, _banner )
+	{
+		local armor = _entity.getBodyItem();
+		if (armor != null)
+		{
+			local variant = this.getHouseVariant(armor.getID(), _banner);
+			if (variant != null)
+				armor.setVariant(variant);
+
+			local upgrade = armor.getUpgrade();
+			if (upgrade != null)
+			{
+				variant = this.getHouseVariant(upgrade.getID(), _banner);
+				if (variant != null)
+					upgrade.setVariant(variant);
+			}
+
+			armor.updateAppearance();
+		}
+
+		local helmet = _entity.getHeadItem();
+		if (helmet != null)
+		{
+			local variant = this.getHouseVariant(helmet.getID(), _banner);
+			if (variant != null)
+			{
+				helmet.setVariant(variant);
+
+				// As in vanilla, some Full Helms are not painted.
+				if (helmet.getID() == "armor.head.full_helm" && ::Math.rand(1, 100) >= 70)
+					helmet.setPlainVariant();
+
+				helmet.updateAppearance();
+			}
+		}
+	}
 };
 
 // Automatic hooks on all the research notes items to add tooltips to them
