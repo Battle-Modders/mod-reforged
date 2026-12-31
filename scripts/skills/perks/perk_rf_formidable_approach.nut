@@ -15,7 +15,7 @@ this.perk_rf_formidable_approach <- ::inherit("scripts/skills/skill", {
 
 	function registerEnemy( _actor )
 	{
-		if (this.getContainer().getActor().hasZoneOfControl() && this.m.Enemies.find(_actor.getID()) == null)
+		if (this.canRegisterEnemies() && this.m.Enemies.find(_actor.getID()) == null)
 			this.m.Enemies.push(_actor.getID());
 	}
 
@@ -24,8 +24,33 @@ this.perk_rf_formidable_approach <- ::inherit("scripts/skills/skill", {
 		::MSU.Array.removeByValue(this.m.Enemies, _actor.getID());
 	}
 
+	function canRegisterEnemies()
+	{
+		local actor = this.getContainer().getActor();
+		local properties = actor.getCurrentProperties();
+		return !properties.IsStunned && !properties.IsRooted && actor.hasZoneOfControl();
+	}
+
+	// While either of the two is previewing a movement, this returns the result for the destination of that movement
 	function hasEnemy( _actor )
 	{
+		local actor = this.getContainer().getActor();
+		if (actor.isPlacedOnMap() && _actor.isPlacedOnMap())
+		{
+			foreach (mover in [actor, _actor])
+			{
+				local movement = mover.getPreviewMovement();
+				if (movement == null)
+					continue;
+
+				local otherTile = (mover == actor ? _actor : actor).getTile();
+				local isAdjacent = otherTile.getDistanceTo(movement.Destination) == 1;
+				// Like in onMovementFinished of the manager, nothing changes for enemies who are adjacent before and after the movement
+				if (isAdjacent != (otherTile.getDistanceTo(movement.Start) == 1))
+					return isAdjacent && this.canRegisterEnemies();
+			}
+		}
+
 		return this.m.Enemies.find(_actor.getID()) != null;
 	}
 
@@ -82,8 +107,7 @@ this.perk_rf_formidable_approach <- ::inherit("scripts/skills/skill", {
 
 	function onSkillsUpdated()
 	{
-		local properties = this.getContainer().getActor().getCurrentProperties();
-		if (properties.IsStunned || properties.IsRooted || !this.getContainer().getActor().hasZoneOfControl())
+		if (!this.canRegisterEnemies())
 		{
 			this.m.Enemies.clear();
 		}
