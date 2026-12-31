@@ -7,19 +7,21 @@
 		local markedEntites = entities.filter(function(_idx, _entity){
 			return _entity.getSprite("selection").Visible && _entity.isDiscovered();
 		})
-		// Reset if we clicked through them all
-		if (this.m.SelectionClickedArray.len() == markedEntites.len())
-			this.m.SelectionClickedArray.clear();
+		if (markedEntites.len() == 0)
+			return;
 
-		foreach (entity in markedEntites)
+		// Comparing the lengths is not enough to know if we clicked through them all,
+		// because the clicked ones may have disappeared since.
+		local clicked = this.m.SelectionClickedArray;
+		local next = markedEntites.filter(@(_, _entity) clicked.find(_entity.getID()) == null);
+		if (next.len() == 0)
 		{
-			if (this.m.SelectionClickedArray.find(entity.getID()) == null)
-			{
-				this.m.SelectionClickedArray.push(entity.getID());
-				::World.getCamera().moveTo(::World.getEntityByID(entity.getID()));
-				return;
-			}
+			clicked.clear();
+			next = markedEntites;
 		}
+
+		clicked.push(next[0].getID());
+		::World.getCamera().moveTo(::World.getEntityByID(next[0].getID()));
 	}}.onActiveContractDetailsClicked;
 
 	q.updateContract = @(__original) { function updateContract( _contract = null )
