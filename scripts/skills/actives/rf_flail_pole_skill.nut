@@ -21,6 +21,16 @@ this.rf_flail_pole_skill <- ::inherit("scripts/skills/actives/flail_skill", {
 			text = "Has a range of " + ::MSU.Text.colorPositive(this.getMaxRange()) + " tiles"
 		});
 
+		if (!this.getContainer().getActor().getCurrentProperties().IsSpecializedInFlails)
+		{
+			ret.push({
+				id = 11,
+				type = "text",
+				icon = "ui/icons/hitchance.png",
+				text = "Has " + ::MSU.Text.colorNegative("-15%") + " chance to hit targets directly adjacent because the weapon is too unwieldy"
+			});
+		}
+
 		return ret;
 	}
 
