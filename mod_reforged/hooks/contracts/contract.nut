@@ -379,7 +379,13 @@
 		{
 			foreach (f in ::World.FactionManager.getFactions())
 			{
-				if (f != null && (imagePath == f.getUIBanner() || imagePath == f.getUIBannerSmall()))
+				// Only these factions have a banner of their own. In vanilla noble houses never get banner 1, because it is the
+				// default of all factions without their own, e.g. the hidden "Enemy". Reforged allows it for noble houses
+				// (see createNobleHouses in the hook on faction_manager), so without this check we could find the wrong faction.
+				if (f == null || (f.getType() != ::Const.FactionType.NobleHouse && f.getType() != ::Const.FactionType.OrientalCityState))
+					continue;
+
+				if (imagePath == f.getUIBanner() || imagePath == f.getUIBannerSmall())
 				{
 					return "Faction+" + f.getID();
 				}
