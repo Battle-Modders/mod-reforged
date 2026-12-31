@@ -24,5 +24,6 @@ TacticalScreenTopbarEventLogModule.prototype.createDIV = function(_parentDiv)
 	var eventLogsContainerLayout = this.mContainer.find('.l-event-logs-container:first');
 	eventLogsContainerLayout.css('width', newParentDiv.width() - 60);
 
-	this.mEventsListContainer.css('background-size', newParentDiv.width() - 75, + " " + newParentDiv.height());
+	// 100% height, because the list grows when the log is expanded
+	this.mEventsListContainer.css('background-size', (newParentDiv.width() - 75) + 'px 100%');
 };
