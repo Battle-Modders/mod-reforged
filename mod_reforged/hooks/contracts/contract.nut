@@ -78,8 +78,17 @@
 			local original_updateActiveContract = contractManager.updateActiveContract;
 			contractManager.updateActiveContract = @() null;
 
+			// We switcheroo getTile of the player to return the tile of the contract's home, because vanilla assumes
+			// that the player is there during start(): several contracts choose their targets and build their texts
+			// relative to the player's tile.
+			local player = ::World.State.getPlayer();
+			local homeTile = this.getHome().getTile();
+			local original_getTile = player.getTile;
+			player.getTile = @() homeTile;
+
 			this.start();
 
+			player.getTile = original_getTile;
 			contractManager.updateActiveContract = original_updateActiveContract;
 			::World.State.m.LastEnteredTown = original_LastEnteredTown;
 		}
