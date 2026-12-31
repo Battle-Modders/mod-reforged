@@ -36,9 +36,10 @@
 		// Note: onShow() is called AFTER the onDiscovered of entities that are discovered
 		// from the start of the combat. So, if an entity was already discovered and
 		// started playing the real music, then we don't want to overwrite that.
-		if (!this.m.__RF_IsPlayingRealCombatMusic)
+		// Scenarios from the main menu have no strategic properties.
+		if (!this.m.__RF_IsPlayingRealCombatMusic && this.m.StrategicProperties != null)
 		{
-			foreach (p in ::Tactical.State.getStrategicProperties().Parties)
+			foreach (p in this.m.StrategicProperties.Parties)
 			{
 				// Only hide the music when fighting unscouted locations which hide their defenders
 				if (!p.isLocation() || p.isShowingDefenders() || p.isAlliedWithPlayer() || p.RF_isScoutingFactionRevealed())
