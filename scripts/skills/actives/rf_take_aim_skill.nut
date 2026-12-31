@@ -42,6 +42,16 @@ this.rf_take_aim_skill <- ::inherit("scripts/skills/skill", {
 			});
 		}
 
+		if (this.getContainer().getActor().isEngagedInMelee())
+		{
+			ret.push({
+				id = 21,
+				type = "text",
+				icon = "ui/icons/warning.png",
+				text = ::Reforged.Mod.Tooltips.parseString(::MSU.Text.colorNegative("Cannot be used because this character is [engaged|Concept.ZoneOfControl] in melee"))
+			});
+		}
+
 		return ret;
 	}
 

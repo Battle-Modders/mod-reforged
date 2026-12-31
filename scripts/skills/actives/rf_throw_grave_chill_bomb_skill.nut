@@ -67,6 +67,12 @@ this.rf_throw_grave_chill_bomb_skill <- ::inherit("scripts/skills/skill", {
 			icon = "ui/icons/warning.png",
 			text = "Does not affect targets who are undead or immune to poison"
 		});
+		ret.push({
+			id = 21,
+			type = "text",
+			icon = "ui/icons/warning.png",
+			text = "Can only target characters at the same or lower height level"
+		});
 		return ret;
 	}
 
