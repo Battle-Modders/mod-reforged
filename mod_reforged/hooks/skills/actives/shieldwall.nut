@@ -1,7 +1,34 @@
 ::Reforged.HooksMod.hook("scripts/skills/actives/shieldwall", function(q) {
 	q.getTooltip = @(__original) { function getTooltip()
 	{
-		local ret = __original();
+		local ret;
+		if (this.getContainer().getActor().getOffhandItem() != null)
+		{
+			ret = __original();
+		}
+		else
+		{
+			// The vanilla function needs a shield, which the dummy player used for nested tooltips doesn't have
+			ret = this.skill.getDefaultUtilityTooltip();
+			ret.push({
+				id = 4,
+				type = "text",
+				icon = "ui/icons/melee_defense.png",
+				text = ::Reforged.Mod.Tooltips.parseString("Grants additional [Melee Defense|Concept.MeleeDefense] equal to that of the equipped shield for one [turn|Concept.Turn]")
+			});
+			ret.push({
+				id = 5,
+				type = "text",
+				icon = "ui/icons/ranged_defense.png",
+				text = ::Reforged.Mod.Tooltips.parseString("Grants additional [Ranged Defense|Concept.RangeDefense] equal to that of the equipped shield for one [turn|Concept.Turn]")
+			});
+			ret.push({
+				id = 6,
+				type = "text",
+				icon = "ui/icons/special.png",
+				text = ::Reforged.Mod.Tooltips.parseString("Grants another " + ::MSU.Text.colorPositive("+5") + " [Melee Defense|Concept.MeleeDefense] and [Ranged Defense|Concept.RangeDefense] for each adjacent ally also using Shieldwall, up to " + ::MSU.Text.colorPositive("+" + (5 * ::Const.Combat.ShieldWallMaxAllies)))
+			});
+		}
 
 		ret.push({
 			id = 10,

@@ -11,6 +11,38 @@
 	{
 		local ret = this.skill.getTooltip();
 
+		// The dummy player used for nested tooltips has no getSize function, so we list the values of both sizes
+		if (::MSU.isEqual(this.getContainer().getActor(), ::MSU.getDummyPlayer()))
+		{
+			ret.push({
+				id = 9,
+				type = "text",
+				icon = "ui/icons/special.png",
+				text = "After growing once / twice:"
+			});
+
+			foreach (i, entry in [
+				["ui/icons/health.png", 120, 300, "[Hitpoints|Concept.Hitpoints]"],
+				["ui/icons/melee_skill.png", 10, 20, "[Melee Skill|Concept.MeleeSkill]"],
+				["ui/icons/melee_defense.png", 5, 10, "[Melee Defense|Concept.MeleeDefense]"],
+				["ui/icons/ranged_defense.png", -5, -10, "[Ranged Defense|Concept.RangeDefense]"],
+				["ui/icons/bravery.png", 30, 60, "[Resolve|Concept.Bravery]"],
+				["ui/icons/regular_damage.png", 15, 30, "Minimum Damage"],
+				["ui/icons/regular_damage.png", 20, 40, "Maximum Damage"],
+				["ui/icons/initiative.png", -15, -30, "[Initiative|Concept.Initiative]"]
+			])
+			{
+				ret.push({
+					id = 10 + i,
+					type = "text",
+					icon = entry[0],
+					text = ::Reforged.Mod.Tooltips.parseString(::MSU.Text.colorizeValue(entry[1], {AddSign = true}) + " / " + ::MSU.Text.colorizeValue(entry[2], {AddSign = true}) + " " + entry[3])
+				});
+			}
+
+			return ret;
+		}
+
 		local size = this.getContainer().getActor().getSize();
 		if (size == 2)
 		{
