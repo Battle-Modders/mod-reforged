@@ -222,8 +222,9 @@
 		if (state.getCurrentActionState() != ::Const.Tactical.ActionState.ComputePath)
 			return null;
 
+		// Vanilla also sets LastTileSelected for an undiscovered tile, but rejects it and keeps the previous path
 		local tile = state.m.LastTileSelected;
-		if (tile == null || !tile.IsEmpty || tile.ID == _entity.getTile().ID)
+		if (tile == null || !tile.IsDiscovered || !tile.IsEmpty || tile.ID == _entity.getTile().ID)
 			return null;
 
 		return tile;
