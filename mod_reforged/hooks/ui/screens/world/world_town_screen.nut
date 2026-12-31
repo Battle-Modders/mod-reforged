@@ -28,7 +28,9 @@
 
 		local n = ::Reforged.Mod.ModSettings.getSetting("AutoNegotiateAttempts").getValue();
 		local skipTo = ::Reforged.Mod.ModSettings.getSetting("SkipContractsToScreen").getValue();
-		if (n != 0 || skipTo != "Disabled")
+		// If no screens are skipped, auto-negotiation starts in contract.processInput instead,
+		// i.e. once the player has clicked through to the negotiation screen.
+		if (skipTo != "Disabled")
 		{
 			foreach (c in ::World.Contracts.getOpenContracts())
 			{
