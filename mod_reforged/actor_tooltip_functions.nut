@@ -161,7 +161,8 @@
 	}
 
 	// Returns a list of all perks in tooltip-form
-	function getTooltipPerks( _actor, _startID )
+	// _areEffectsShown: whether the tooltip also has the list from getTooltipEffects
+	function getTooltipPerks( _actor, _startID, _areEffectsShown = true )
 	{
 		local currentID = _startID;
 		local collapseThreshold = ::Reforged.Mod.ModSettings.getSetting("TacticalTooltip_CollapsePerksWhenX").getValue();
@@ -172,6 +173,11 @@
 		if (!::MSU.isKindOf(_actor, "player"))
 		{
 			perks.extend(_actor.getSkills().query(::Const.SkillType.Trait, true, true));
+		}
+		// Leave out those that appear under Effects
+		if (_areEffectsShown && ::Reforged.Mod.ModSettings.getSetting("TacticalTooltip_ShowStatusPerkAndEffect").getValue() == false)
+		{
+			perks = perks.filter(@(_, _perk) _perk.isHidden() || !_perk.isType(::Const.SkillType.StatusEffect));
 		}
 		if (perks.len() != 0 || ::Reforged.Mod.ModSettings.getSetting("TacticalTooltip_HeaderForEmptyCategories").getValue() == true) ::Reforged.TacticalTooltip.pushSectionName(perkList, "Perks", currentID);
 		currentID++;
@@ -184,9 +190,6 @@
 		{
 			foreach( i, perk in perks )
 			{
-				if (::Reforged.Mod.ModSettings.getSetting("TacticalTooltip_ShowStatusPerkAndEffect").getValue() == false)
-					if (!perk.isHidden() && perk.isType(::Const.SkillType.StatusEffect)) continue;
-
 				local perkDef = ::Const.Perks.findById(perk.getID());
 
 				local perkEntry = {
@@ -207,9 +210,6 @@
 			{
 				foreach( perk in perks )
 				{
-					if (::Reforged.Mod.ModSettings.getSetting("TacticalTooltip_ShowStatusPerkAndEffect").getValue() == false)
-						if (!perk.isHidden() && perk.isType(::Const.SkillType.StatusEffect)) continue;
-
 					local perkDef = ::Const.Perks.findById(perk.getID());
 
 					entryText += (perkDef != null ? ::Reforged.NestedTooltips.getNestedPerkName(perk, extraData) : ::Reforged.NestedTooltips.getNestedSkillName(perk, extraData)) + ", ";
@@ -220,9 +220,6 @@
 			{
 				foreach( perk in perks )
 				{
-					if (::Reforged.Mod.ModSettings.getSetting("TacticalTooltip_ShowStatusPerkAndEffect").getValue() == false)
-						if (!perk.isHidden() && perk.isType(::Const.SkillType.StatusEffect)) continue;
-
 					local perkDef = ::Const.Perks.findById(perk.getID());
 					entryText += perkDef != null ? ::Reforged.NestedTooltips.getNestedPerkImage(perk, extraData) : ::Reforged.NestedTooltips.getNestedSkillImage(perk, extraData);
 				}
