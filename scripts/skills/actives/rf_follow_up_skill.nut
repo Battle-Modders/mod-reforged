@@ -4,7 +4,7 @@ this.rf_follow_up_skill <- ::inherit("scripts/skills/skill", {
 	{
 		this.m.ID = "actives.rf_follow_up";
 		this.m.Name = "Follow Up";
-		this.m.Description = "Prepare to attack any target in your attack range who gets hit by an ally.";
+		this.m.Description = "Prepare to attack any target in your attack range who gets hit by a melee attack of an ally during the ally\'s turn. If the attack hits several targets, only the first one counts.";
 		this.m.Icon = "skills/rf_follow_up_skill.png";
 		this.m.IconDisabled = "skills/rf_follow_up_skill_sw.png";
 		this.m.Overlay = "rf_follow_up_skill";
