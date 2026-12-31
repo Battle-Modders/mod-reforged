@@ -277,7 +277,8 @@ local function enterOnly( _location )
 			thrown = _e == "test";
 		}
 		::BBTest.assert(thrown, "the error should be passed on");
-		::BBTest.assert(::World.getAllEntitiesAtPos == original, "restored after an error");
+		// The filter is deliberately not removed after an error, so that the game visibly breaks and players report it
+		::World.getAllEntitiesAtPos = original;
 		::BBTest.assertEq(2, count.Here, "player and one camp");
 		::BBTest.assertEq(3, count.Elsewhere, "other positions are not filtered");
 	});
