@@ -13,6 +13,13 @@
 
 	q.dropTreasure = @(__original) { function dropTreasure( _num, _items, _lootTable )
 	{
+		// Vanilla calls this function a second time for the separate chance to drop paint.
+		if (_items.find("misc/paint_black_item") != null)
+		{
+			__original(_num, _items, _lootTable);
+			return;
+		}
+
 		_items.extend([
 			"loot/golden_chalice_item",
 			"loot/gemstones_item"
