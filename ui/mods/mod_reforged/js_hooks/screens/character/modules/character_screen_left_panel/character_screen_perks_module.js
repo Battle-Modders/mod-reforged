@@ -31,7 +31,10 @@ CharacterScreenPerksModule.prototype.toggleModule = function(_idx)
 {
 	var idx = this.mActiveModule == this.mModules[0] ? 1 : 0;
 	var newModule = this.mModules[idx];
-	this.mContainer.SwitchModuleContainer.updateTooltip({ contentType: 'msu-generic', modId: Reforged.ID, elementId: "HireScreen.DescriptionContainer+" + idx});
+	// updateTooltip only changes the bound tooltip while it is open, so we also bind it for clicks before it opens
+	var tooltipParams = { contentType: 'msu-generic', modId: Reforged.ID, elementId: "HireScreen.DescriptionContainer+" + idx};
+	this.mContainer.SwitchModuleContainer.bindTooltip(tooltipParams);
+	this.mContainer.SwitchModuleContainer.updateTooltip(tooltipParams);
 
 	this.mActiveModule.hide();
 	this.mActiveModule = newModule;

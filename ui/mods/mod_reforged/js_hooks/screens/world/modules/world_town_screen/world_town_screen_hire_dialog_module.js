@@ -52,8 +52,8 @@ WorldTownScreenHireDialogModule.prototype.updateDetailsPanel = function(_element
 	Reforged.Hooks.WorldTownScreenHireDialogModule_updateDetailsPanel.call(this, _element);
 	if (!this.checkToggleModule())
 	{
-		this.mDetailsPanel.SwitchModuleContainer.unbindTooltip();
 		this.toggleModule(0);
+		this.mDetailsPanel.SwitchModuleContainer.unbindTooltip();
 		this.mDetailsPanel.SwitchModuleContainer.hide();
 	}
 	else
@@ -91,6 +91,9 @@ WorldTownScreenHireDialogModule.prototype.toggleModule = function(_idx)
 		this.mDetailsPanel.ActiveModule.hide();
 		this.mDetailsPanel.ActiveModule = this.mDetailsPanel.mModules[this.mDetailsPanel.ActiveModuleIdx];
 		this.mDetailsPanel.ActiveModule.show();
-		this.mDetailsPanel.SwitchModuleContainer.updateTooltip({ contentType: 'msu-generic', modId: Reforged.ID, elementId: "HireScreen.DescriptionContainer+" + this.mDetailsPanel.ActiveModuleIdx});
+		// updateTooltip only changes the bound tooltip while it is open, so we also bind it for clicks before it opens
+		var tooltipParams = { contentType: 'msu-generic', modId: Reforged.ID, elementId: "HireScreen.DescriptionContainer+" + this.mDetailsPanel.ActiveModuleIdx};
+		this.mDetailsPanel.SwitchModuleContainer.bindTooltip(tooltipParams);
+		this.mDetailsPanel.SwitchModuleContainer.updateTooltip(tooltipParams);
 	}
 }
