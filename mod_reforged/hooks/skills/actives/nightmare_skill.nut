@@ -9,7 +9,15 @@
 	// Vanilla doesn't have a getTooltip function defined for this skill
 	q.getTooltip = @() { function getTooltip()
 	{
-		local ret = this.skill.getDefaultTooltip();
+		// Not getDefaultTooltip, because the damage of this skill doesn't come from the properties of its user,
+		// but from getDamage and onDelayedEffect, which depend on the Resolve of the target.
+		local ret = this.skill.getDefaultUtilityTooltip();
+		ret.push({
+			id = 9,
+			type = "text",
+			icon = "ui/icons/regular_damage.png",
+			text = ::Reforged.Mod.Tooltips.parseString("Inflicts " + ::MSU.Text.colorDamage(25) + " - " + ::MSU.Text.colorDamage(30) + " damage that ignores armor, reduced by " + ::MSU.Text.colorDamage(1) + " for every " + ::MSU.Text.colorDamage(4) + " [Resolve|Concept.Bravery] of the target, down to a minimum of " + ::MSU.Text.colorDamage(5) + " - " + ::MSU.Text.colorDamage(10))
+		});
 		ret.push({
 			id = 10,
 			type = "text",
