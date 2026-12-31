@@ -1285,3 +1285,23 @@ local function describe( _ctx )
 		s += " [" + b + "]";
 	::BBTest.assertEq("", s);
 }, { Phase = ::BBTest.Phase.Tactical, FreshBattle = true });
+
+// The display button must not cover vanilla's topbar buttons, and the flee button stays next to the quit button
+::BBTest.add("hit-chance overlay: topbar button has its own slot", function() {
+	local rects = [];
+	foreach (name in ["l-toggle-stats-overlays-button", "rf-l-hitchance-display-button", "l-flee-button", "l-quit-button"])
+	{
+		yield ::BBTest.evalJS(::BBTest.jsElementRect(".topbar-options-module ." + name));
+		::BBTest.assert(::BBTest.LastJSResult != null, name + " not found");
+		rects.push(::BBTest.LastJSResult);
+	}
+	yield ::BBTest.screenshot("hitchance_topbar_button");
+
+	local pitch = rects[3].x - rects[2].x; // vanilla's distance between the flee and the quit button
+	::BBTest.assert(pitch > 0, "flee button not left of the quit button");
+	for (local i = 1; i < 3; i++)
+	{
+		local distance = rects[i].x - rects[i - 1].x;
+		::BBTest.assert(distance > pitch * 0.95, "topbar buttons " + (i - 1) + " and " + i + " overlap: distance " + distance + ", expected about " + pitch);
+	}
+}, { Phase = ::BBTest.Phase.Tactical });
