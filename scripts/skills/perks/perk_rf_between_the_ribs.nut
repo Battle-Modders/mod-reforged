@@ -18,9 +18,9 @@ this.perk_rf_between_the_ribs <- ::inherit("scripts/skills/skill", {
 	{
 		if (_targetEntity != null && !_targetEntity.getCurrentProperties().IsImmuneToSurrounding && this.isSkillValid(_skill))
 		{
-			local mult = 1.0 + (this.m.DamageBonusPerSurroundCount * _targetEntity.getSurroundedCount());
-			_properties.DamageRegularMult *= mult;
-			_properties.DamageDirectMult *= mult;
+			local bonus = this.m.DamageBonusPerSurroundCount * _targetEntity.getSurroundedCount();
+			_properties.DamageRegularMult *= 1.0 + bonus;
+			_properties.DamageDirectAdd += bonus;
 		}
 
 	}
