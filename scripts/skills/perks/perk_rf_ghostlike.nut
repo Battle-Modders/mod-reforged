@@ -67,7 +67,7 @@ this.perk_rf_ghostlike <- ::inherit("scripts/skills/skill", {
 					id = 13,
 					type = "text",
 					icon = "ui/icons/warning.png",
-					text = ::Reforged.Mod.Tooltips.parseString("The damage bonus will be lost upon swapping an item or [waiting|Concept.Wait] or ending your [turn|Concept.Turn]")
+					text = ::Reforged.Mod.Tooltips.parseString("The damage bonus will be lost upon any action other than an attack, [waiting|Concept.Wait] or ending your [turn|Concept.Turn]")
 				});
 			}
 		}
@@ -187,6 +187,14 @@ this.perk_rf_ghostlike <- ::inherit("scripts/skills/skill", {
 				text = this.getName()
 			});
 		}
+	}
+
+	// This runs before the skill is used, so that skills which move the character, e.g. Footwork,
+	// can still grant the bonus at the destination.
+	function onBeforeAnySkillExecuted( _skill, _targetTile, _targetEntity, _forFree )
+	{
+		if (!_forFree && !_skill.isAttack())
+			this.m.Enemies.clear();
 	}
 
 	function onPayForItemAction( _skill, _items )
