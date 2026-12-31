@@ -15,7 +15,7 @@ this.rf_banshee_potion_effect <- ::inherit("scripts/skills/effects/rf_anatomist_
 
 	function getTooltip()
 	{
-		local ret = this.skill.getTooltip();
+		local ret = this.rf_anatomist_potion_effect.getTooltip();
 		ret.extend([
 			{
 				id = 10,	type = "text",	icon = "ui/icons/bravery.png",
