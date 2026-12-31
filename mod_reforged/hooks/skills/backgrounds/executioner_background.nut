@@ -84,15 +84,19 @@
 			this.getContainer().add(::Reforged.new("scripts/skills/perks/perk_coup_de_grace", function(o) {
 				o.m.IsRefundable = false;
 			}));
-
-			local perkTree = this.getContainer().getActor().getPerkTree();
-			if (!perkTree.hasPerk("perk.coup_de_grace"))
-			{
-				perkTree.addPerk("perk.coup_de_grace", 2)
-			}
 		}
 		return __original();
 	}}.onAdded;
+
+	// The perk can't be added to the perk tree in onAdded, because Dynamic Perks builds the tree of a new character after that.
+	q.onBuildPerkTree = @() { function onBuildPerkTree()
+	{
+		local perkTree = this.getContainer().getActor().getPerkTree();
+		if (!perkTree.hasPerk("perk.coup_de_grace"))
+		{
+			perkTree.addPerk("perk.coup_de_grace", 2);
+		}
+	}}.onBuildPerkTree;
 
 	// Remove chance to hit the head from vanilla.
 	q.onUpdate = @(__original) { function onUpdate( _properties )
