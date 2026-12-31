@@ -73,9 +73,9 @@
 		return bestLocation;
 	}}.getLegendaryLocationForRumor;
 
-	// We add up 4 new variables for texts to be build with.
+	// We add up to 5 new variables for texts to be build with.
 	// Three are wrong distances, direction and terrain for the purpose of creating more interesting rumors.
-	// One is an indirect adjective for a legendary location if you don't wanna name it directly
+	// Two are an indirect adjective for a legendary location if you don't wanna name it directly, without and with its article
 	q.adjustVars <- { function adjustVars( _vars )
 	{
 		foreach (var in _vars)
@@ -105,9 +105,16 @@
 				]);
 			}
 		}
+
+		local adjective = ::MSU.Array.rand(::Const.Strings.LegendaryLocationAdjective);
 		_vars.push([
 			"legendaryLocationAdjective",
-			::MSU.Array.rand(::Const.Strings.LegendaryLocationAdjective)
-		])
+			adjective
+		]);
+		// Capitalized for getArticle, because vanilla only compares with upper-case vowels
+		_vars.push([
+			"legendaryLocationAdjectiveWithArticle",
+			::Const.Strings.getArticle(::MSU.String.capitalizeFirst(adjective)) + adjective
+		]);
 	}}.adjustVars;
 });
