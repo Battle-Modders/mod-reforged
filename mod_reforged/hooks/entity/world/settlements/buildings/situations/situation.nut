@@ -44,7 +44,7 @@
 			contracts = ::World.Contracts.getOpenContracts().filter(@(_, _c) stackedSituationIDs.find(_c.getSituationID()) != null);
 			if (!hasAgent)
 			{
-				contracts.filter(@(_, _c) _c.isStarted());
+				contracts = contracts.filter(@(_, _c) _c.isStarted());
 			}
 		}
 		else
