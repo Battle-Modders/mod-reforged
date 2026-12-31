@@ -25,15 +25,15 @@ this.perk_rf_survival_instinct <- ::inherit("scripts/skills/skill", {
 
 		if (this.m.HitStacks > 0 && this.m.MissStacks > 0)
 		{
-			name += "(x" + this.m.HitStacks + " hits, x" + this.m.MissStacks + " misses)";
+			name += " (x" + this.m.HitStacks + " hits, x" + this.m.MissStacks + " misses)";
 		}
 		else if (this.m.HitStacks > 0)
 		{
-			name += "(x" + this.m.HitStacks + " hits)";
+			name += " (x" + this.m.HitStacks + " hits)";
 		}
 		else
 		{
-			name += "(x" + this.m.MissStacks + " misses)";
+			name += " (x" + this.m.MissStacks + " misses)";
 		}
 
 		return name;
