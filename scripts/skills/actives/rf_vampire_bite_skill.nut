@@ -55,11 +55,19 @@ this.rf_vampire_bite_skill <- ::inherit("scripts/skills/skill", {
 	{
 		local ret = this.skill.getDefaultTooltip();
 
+		if (this.m.MeleeSkillAdd != 0)
+		{
+			ret.push({
+				id = 9, type = "text", icon = "ui/icons/hitchance.png",
+				text = "Has " + ::MSU.Text.colorizeValue(this.m.MeleeSkillAdd, {AddSign = true, AddPercent = true}) + " chance to hit"
+			});
+		}
+
 		if (this.m.ChanceToHitHeadAdd != 0)
 		{
 			ret.push({
 				id = 10, type = "text", icon = "ui/icons/chance_to_hit_head.png",
-				text = "Has " + ::MSU.Text.colorizeValue(this.m.ChanceToHitHeadAdd, {AddSign = true}) + " chance to hit the head"
+				text = "Has " + ::MSU.Text.colorizeValue(this.m.ChanceToHitHeadAdd, {AddSign = true, AddPercent = true}) + " chance to hit the head"
 			});
 		}
 
