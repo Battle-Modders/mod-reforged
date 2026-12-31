@@ -1098,3 +1098,190 @@ local function computesInOneFrame()
 	::BBTest.assert(!counts.IsDirtyAfter, "still dirty after the recompute");
 	::BBTest.assertEq(0, counts.Frozen, "recomputed while frozen");
 }, { Phase = ::BBTest.Phase.Tactical });
+
+// Mouse: the labels of a hovered brother go away when the mouse moves onto the UI, but not when it moves onto a label
+// or onto a portrait in the turn sequence bar
+
+local overlay = ::Reforged.HitchanceOverlay;
+
+local function setting( _id )
+{
+	return ::Reforged.Mod.ModSettings.getSetting(_id);
+}
+
+// A snapshot without entries shows no labels
+local function labelsShown()
+{
+	return overlay.isShowingLabels() && overlay.__State.Snapshot != null && overlay.__State.Snapshot.Entries.len() != 0;
+}
+
+local function hoveredName()
+{
+	local e = ::Tactical.TurnSequenceBar.m.ActiveEntityMouseHover;
+	return e == null ? "nobody" : e.getName();
+}
+
+local function hoveredID()
+{
+	local e = ::Tactical.TurnSequenceBar.m.ActiveEntityMouseHover;
+	return e == null ? -1 : e.getID();
+}
+
+local function waitForBro()
+{
+	return ::BBTest.waitUntil(function() {
+		local a = ::BBTest.getActiveEntity();
+		return a != null && a.isPlayerControlled() && !::Tactical.TurnSequenceBar.m.IsLocked;
+	}, 60000, "a brother's turn");
+}
+
+// JS px of the center of a tile
+local function tilePoint( _tile, _win )
+{
+	local c = overlay.getCameraState(), f = 1.0 / (c.Zoom * c.UIScale);
+	return { x = _win.w / 2 + (_tile.Pos.X - c.X) * f, y = _win.h / 2 + (c.Y - _tile.Pos.Y) * f };
+}
+
+// Moves the mouse onto the brother's tile and waits for his labels
+local function hoverBro( _ctx )
+{
+	yield ::BBTest.moveMouse(_ctx.Win.w / 2, _ctx.Win.h / 4);
+	yield ::BBTest.waitMs(500);
+	local p = tilePoint(_ctx.Bro.getTile(), _ctx.Win);
+	yield ::BBTest.moveMouse(p.x, p.y);
+	yield ::BBTest.waitUntil(@(c) hoveredID() == c.Bro.getID() && labelsShown(), 3000, "the labels of the hovered brother", _ctx);
+}
+
+// Watches the labels for _ms and writes into _ctx: Start and End (labels shown), Changes, GoneAfter (ms), Hover
+local function watch( _ctx, _ms )
+{
+	local t0 = ::Time.getRealTimeF(), last = labelsShown();
+	_ctx.Start <- last;
+	_ctx.Changes <- 0;
+	_ctx.GoneAfter <- null;
+	while ((::Time.getRealTimeF() - t0) * 1000 < _ms)
+	{
+		yield ::BBTest.waitFrames(1);
+		local now = labelsShown();
+		if (now != last)
+		{
+			_ctx.Changes++;
+			if (!now && _ctx.GoneAfter == null)
+				_ctx.GoneAfter = ((::Time.getRealTimeF() - t0) * 1000).tointeger();
+			last = now;
+		}
+	}
+	_ctx.End <- last;
+	_ctx.OverUI <- ::Cursor.isOverUI();
+	_ctx.Hover <- hoveredName();
+}
+
+local function describe( _ctx )
+{
+	return "labels at arrival=" + _ctx.Start + ", at the end=" + _ctx.End + ", changes=" + _ctx.Changes + ", gone after " + (_ctx.GoneAfter == null ? "-" : _ctx.GoneAfter + " ms") + ", over the UI=" + _ctx.OverUI + ", hovered character=" + _ctx.Hover;
+}
+
+::BBTest.add("hit-chance overlay: labels go away when the mouse moves onto the UI", function() {
+	yield waitForBro();
+	setting("HitchanceDisplay_Mode").set("Overlay");
+	setting("HitchanceDisplay_Shown").set("All");
+	setting("HitchanceDisplay_ZOCAttacks").set("Always");
+	setting("HitchanceOverlay_LabelInteraction").set("Hoverable");
+	setting("HitchanceOverlay_Placement").set("Beside");
+	local ctx = { Bro = ::BBTest.getActiveEntity() };
+	local enemy = ::BBTest.getEnemies()[0];
+	if (ctx.Bro.getTile().getDistanceTo(enemy.getTile()) != 1)
+		yield ::BBTest.placeAt(ctx.Bro, ::BBTest.findEmptyTileNear(enemy.getTile(), 1));
+	yield ::BBTest.waitUntil(@() !::Tactical.getNavigator().IsTravelling, 5000, "the movement to end");
+	yield ::BBTest.waitMs(700);
+	// Next to an enemy too, so that there are labels to show when his portrait is hovered
+	local second = ::BBTest.getPlayerBros().filter(@(_, _b) _b.getID() != ::BBTest.getActiveEntity().getID())[0];
+	yield ::BBTest.placeAt(second, ::BBTest.findEmptyTileNear(enemy.getTile(), 1));
+	yield ::BBTest.waitUntil(@() !::Tactical.getNavigator().IsTravelling, 5000, "the movement to end");
+	yield ::BBTest.waitMs(700);
+	::Tactical.getCamera().setPos(ctx.Bro.getTile().Pos);
+	yield ::BBTest.waitMs(500);
+	yield ::BBTest.evalJS("({ w: window.innerWidth, h: window.innerHeight })");
+	ctx.Win <- ::BBTest.LastJSResult;
+	local bad = [];
+
+	// Staying on the character, also while his tile tooltip locks and expands below the mouse
+	yield hoverBro(ctx);
+	yield watch(ctx, 2500);
+	::BBTest.log("staying on the character: " + describe(ctx));
+	if (!ctx.End || ctx.Changes != 0)
+		bad.push("staying on the character");
+	yield ::BBTest.screenshot("hitchance_overlay_mouse_hover");
+
+	// Onto the UI: the labels go away
+	foreach (target in [["skill bar", ".skills-container .l-skill"], ["combat log", ".tactical-screen .new-log-container"], ["stats panel", ".turnsequencebar-module .stats-panel"]])
+	{
+		yield hoverBro(ctx);
+		yield ::BBTest.evalJS(::BBTest.jsElementRect(target[1]));
+		local rect = ::BBTest.LastJSResult;
+		::BBTest.assert(rect != null, "not visible: " + target[0]);
+		yield ::BBTest.moveMouse(rect.x, rect.y);
+		yield watch(ctx, 1500);
+		::BBTest.log("onto the " + target[0] + ": " + describe(ctx));
+		if (ctx.End || ctx.Changes > 1 || !ctx.OverUI || ctx.Hover != "nobody")
+			bad.push(target[0]);
+		yield ::BBTest.screenshot("hitchance_overlay_mouse_" + (target[0] == "skill bar" ? "skills" : target[0] == "combat log" ? "log" : "stats"));
+	}
+
+	// Onto a label: it stays, without a flicker
+	yield hoverBro(ctx);
+	yield ::BBTest.evalJS(::BBTest.jsElementRect(".rf-hitchance-label:not(.rf-removing):not(.rf-hidden-label)"));
+	local label = ::BBTest.LastJSResult;
+	::BBTest.assert(label != null, "no visible label");
+	yield ::BBTest.moveMouse(label.x, label.y);
+	yield watch(ctx, 2000);
+	yield ::BBTest.evalJS("$('.rf-hitchance-label:not(.rf-removing)').length");
+	::BBTest.log("onto a label: " + describe(ctx) + ", labels in the UI=" + ::BBTest.LastJSResult + ", frozen=" + overlay.__State.IsFrozen);
+	if (!ctx.Start || !ctx.End || ctx.Changes != 0)
+		bad.push("label");
+	yield ::BBTest.screenshot("hitchance_overlay_mouse_label");
+
+	// From the label onto the combat log: now they go away
+	yield ::BBTest.evalJS(::BBTest.jsElementRect(".tactical-screen .new-log-container"));
+	local log = ::BBTest.LastJSResult;
+	yield ::BBTest.moveMouse(log.x, log.y);
+	yield watch(ctx, 1500);
+	::BBTest.log("from the label onto the combat log: " + describe(ctx));
+	if (ctx.End)
+		bad.push("label to combat log");
+
+	// Onto a portrait of a brother in the turn sequence bar: his labels are shown and stay
+	yield ::BBTest.evalJS("$('.entity-slider-container .l-entity .image-layer img').filter(':visible').length");
+	local count = ::BBTest.LastJSResult.tointeger(), found = false;
+	for (local i = 0; i < count && !found; i++)
+	{
+		yield hoverBro(ctx);
+		yield ::BBTest.evalJS("(function(){ var r = $('.entity-slider-container .l-entity .image-layer img').filter(':visible').get(" + i + ").getBoundingClientRect(); return { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }; })()");
+		local p = ::BBTest.LastJSResult;
+		yield ::BBTest.moveMouse(p.x, p.y);
+		yield ::BBTest.waitMs(400);
+		local e = ::Tactical.TurnSequenceBar.m.ActiveEntityMouseHover;
+		if (e == null || e.getID() != second.getID())
+		{
+			::BBTest.log("portrait " + i + ": hovered character=" + hoveredName() + ", labels=" + overlay.isShowingLabels());
+			continue;
+		}
+		found = true;
+		yield watch(ctx, 2000);
+		yield ::BBTest.evalJS("$('.rf-hitchance-label:not(.rf-removing):not(.rf-hidden-label)').length");
+		::BBTest.log("onto portrait " + i + ": " + describe(ctx) + ", labels in the UI=" + ::BBTest.LastJSResult);
+		if (::BBTest.LastJSResult.tointeger() == 0)
+			bad.push("no labels in the UI for the portrait");
+		if (!ctx.End || ctx.Changes != 0)
+			bad.push("portrait");
+		yield ::BBTest.screenshot("hitchance_overlay_mouse_portrait");
+	}
+	if (!found)
+		bad.push("no portrait of a brother reacted to the mouse");
+
+	yield ::BBTest.moveMouse(ctx.Win.w / 2, ctx.Win.h / 4);
+	local s = "";
+	foreach (b in bad)
+		s += " [" + b + "]";
+	::BBTest.assertEq("", s);
+}, { Phase = ::BBTest.Phase.Tactical, FreshBattle = true });
