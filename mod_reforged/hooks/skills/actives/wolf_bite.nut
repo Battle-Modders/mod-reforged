@@ -27,7 +27,8 @@
 		{
 			foreach (s in this.getContainer().m.Skills)
 			{
-				if (s != this && !s.isIgnoredAsAOO() && !::MSU.isNull(s.getItem()) && !s.isHidden() && !s.isGarbage())
+				// A disarmed character still has his weapon skills and they are not hidden, only unusable
+				if (s != this && s.isAttack() && !s.isIgnoredAsAOO() && !::MSU.isNull(s.getItem()) && !s.isHidden() && !s.isGarbage() && s.isUsable())
 				{
 					return true;
 				}
@@ -45,11 +46,24 @@
 			// Remove the effect on damage from equipped weapon (relevant for goblin wolfriders)
 			// We basically revert the changes that the weapon applies inside weapon.onUpdateProperties.
 			local weapon = this.getContainer().getActor().getMainhandItem();
-			if (weapon != null)
+			local handToHand = this.getContainer().getSkillByID("actives.hand_to_hand");
+			if (handToHand != null && handToHand.isUsable())
+			{
+				// While disarmed or without a weapon, the vanilla hand_to_hand.onUpdate sets these three properties to
+				// fixed values. It runs after weapon.onUpdateProperties, so the values of the weapon are already gone.
+				_properties.DamageRegularMin -= 5;
+				_properties.DamageRegularMax -= 10;
+				_properties.DamageArmorMult /= 0.5;
+			}
+			else if (weapon != null)
 			{
 				_properties.DamageRegularMin -= weapon.m.RegularDamage;
 				_properties.DamageRegularMax -= weapon.m.RegularDamageMax;
 				_properties.DamageArmorMult /= weapon.m.ArmorDamageMult;
+			}
+
+			if (weapon != null)
+			{
 				_properties.DamageDirectAdd -= weapon.m.DirectDamageAdd;
 				_properties.HitChance[::Const.BodyPart.Head] -= weapon.m.ChanceToHitHead;
 			}
