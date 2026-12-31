@@ -41,7 +41,8 @@ this.rf_sword_thrust_skill <- ::inherit("scripts/skills/skill", {
 	{
 		local ret = this.getDefaultTooltip();
 
-		if (this.m.MeleeSkillAdd != 0)
+		// Only player controlled characters have this modifier, see onAnySkillUsed
+		if (this.m.MeleeSkillAdd != 0 && this.getContainer().getActor().isPlayerControlled())
 		{
 			ret.push({
 				id = 6,
