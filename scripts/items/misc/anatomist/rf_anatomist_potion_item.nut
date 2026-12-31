@@ -17,7 +17,8 @@ this.rf_anatomist_potion_item <- ::inherit("scripts/items/misc/anatomist/anatomi
 		{
 			if (info.ItemScript == path)
 			{
-				ret.extend(::new(info.EffectScript).getTooltip().slice(2)); // slice 2 to remove name and description
+				// slice 2 to remove name and description. The hint about further mutations only makes sense on the effect.
+				ret.extend(::new(info.EffectScript).getTooltip().slice(2).filter(@(_, _entry) _entry.type != "hint"));
 			}
 		}
 
