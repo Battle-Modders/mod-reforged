@@ -1,3 +1,11 @@
+/* Vanilla's panel has no free slot: widen it (34.8rem) by one button (4rem) for the hit chance display button.
+   The panel, the flee and the quit button are anchored on the right, so the other buttons move to the left. */
+.ui-control.tactical-screen .topbar-container .right-module-container
+{
+	width: 38.8rem;
+	background-size: 38.8rem 4.8rem;
+}
+
 .tactical-screen .topbar-options-module .rf-l-hitchance-display-button
 {
 	top: 0.2rem;
