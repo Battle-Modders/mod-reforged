@@ -2,7 +2,8 @@
 	q.create = @(__original) { function create()
 	{
 		__original();
-		// In Reforged player weapons will always drop, so this part of the blacksmith is now redundant to mention
-		this.m.Effects[0] = ::MSU.String.replace(this.m.Effects[0] , ", weapons", "");
+		// In Reforged player weapons always drop. The other equipment of the player only needs the
+		// blacksmith if it is broken or nearly broken, otherwise it drops in vanilla without him too.
+		this.m.Effects[0] = "Recovers armor, helmets and shields of your men even if they are broken";
 	}}.create;
 });
