@@ -903,7 +903,7 @@ local vanillaDescriptions = [
 		Effects = [{
 			Type = ::UPD.EffectType.Active,
 			Description = [
-				"Unlocks the [$ $|Skill+rf_blitzkrieg_skill] skill which allows you and the rest of your company to gain the [$ $|Skill+adrenaline_effect] effect."
+				"Unlocks the [$ $|Skill+rf_blitzkrieg_skill] skill which allows you and members of your company to gain the [$ $|Skill+adrenaline_effect] effect."
 			]
 		}]
 	}),
