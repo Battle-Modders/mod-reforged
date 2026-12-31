@@ -28,7 +28,7 @@ this.perk_rf_steady_brace <- ::inherit("scripts/skills/skill", {
 			ret.push({
 				id = 10,
 				type = "text",
-				icon = "ui/icons/action_points.png",
+				icon = "ui/icons/direct_damage.png",
 				text = ::Reforged.Mod.Tooltips.parseString("Crossbows have " + ::MSU.Text.colorizeMult(1.0 + this.m.DamageDirectAddModifier, {AddSign = true}) + " armor penetration")
 			});
 		}
@@ -37,7 +37,7 @@ this.perk_rf_steady_brace <- ::inherit("scripts/skills/skill", {
 			ret.push({
 				id = 11,
 				type = "text",
-				icon = "ui/icons/action_points.png",
+				icon = "ui/icons/hitchance.png",
 				text = ::Reforged.Mod.Tooltips.parseString("Firearms have " + ::MSU.Text.colorizeValue(this.m.RangedSkillModifier, {AddSign = true, AddPercent = true}) + " chance to hit")
 			});
 		}
