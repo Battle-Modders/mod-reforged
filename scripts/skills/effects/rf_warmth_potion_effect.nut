@@ -6,7 +6,7 @@ this.rf_warmth_potion_effect <- this.inherit("scripts/skills/skill", {
 	{
 		this.m.ID = "effects.rf_warmth_potion";
 		this.m.Name = "Fireblood Tonic";
-		this.m.Description = "Energy radiates from the within this character thanks to having ingested a fiery concoction.";
+		this.m.Description = "Energy radiates from within this character thanks to having ingested a fiery concoction.";
 		this.m.Icon = "skills/rf_warmth_potion_effect.png";
 		this.m.IconMini = "rf_warmth_potion_effect_mini";
 		this.m.Overlay = "rf_warmth_potion_effect";
