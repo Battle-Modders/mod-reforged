@@ -76,6 +76,7 @@
 		if (bodyItem != null && !bodyItem.isItemType(::Const.Items.ItemType.Named) && ::Math.rand(1, 100) <= ::Reforged.Config.ArmorAttachmentChance.Tier2)
 		{
 			local armorAttachment = ::Reforged.ItemTable.ArmorAttachmentNorthern.roll({
+				Exclude = ::Reforged.Items.getExcludedArmorAttachmentsForHouse(banner),
 				Apply = function ( _script, _weight )
 				{
 					local conditionModifier = ::ItemTables.ItemInfoByScript[_script].ConditionModifier;
@@ -87,6 +88,8 @@
 			if (armorAttachment != null)
 				bodyItem.setUpgrade(::new(armorAttachment));
 		}
+
+		::Reforged.Items.matchHouseColors(this, banner);
 	}}.assignRandomEquipment;
 
 	q.onSpawned = @() { function onSpawned()
