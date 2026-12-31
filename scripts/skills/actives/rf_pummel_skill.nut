@@ -51,16 +51,6 @@ this.rf_pummel_skill <- ::inherit("scripts/skills/actives/line_breaker", {
 
 		line_breaker.m.Container = null;
 
-		if (this.getContainer().getActor().getCurrentProperties().IsRooted)
-		{
-			ret.push({
-				id = 20,
-				type = "text",
-				icon = "ui/icons/warning.png",
-				text = ::MSU.Text.colorNegative("Cannot be used while Rooted")
-			});
-		}
-
 		return ret;
 	}
 
