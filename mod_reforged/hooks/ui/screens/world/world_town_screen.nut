@@ -22,7 +22,7 @@
 		// Same guard as vanilla
 		if (this.isAnimating())
 		{
-			__original();
+			__original(_data);
 			return;
 		}
 
