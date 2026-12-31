@@ -71,7 +71,10 @@
 			bleed.m.Stacks /= 2;
 			if (bleed.m.Stacks == 0)
 				bleed.removeSelf();
-			::Tactical.EventLog.log(::Const.UI.getColorizedEntityName(this.getContainer().getActor()) + " had some of his bleeding wounds close");
+
+			local actor = this.getContainer().getActor();
+			if (!actor.isHiddenToPlayer())
+				::Tactical.EventLog.log(::Const.UI.getColorizedEntityName(actor) + " had some of his bleeding wounds close");
 		}
 	}}.onTurnStart;
 });
