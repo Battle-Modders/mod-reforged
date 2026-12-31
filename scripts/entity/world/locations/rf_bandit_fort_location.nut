@@ -14,7 +14,7 @@ this.rf_bandit_fort_location <- this.inherit("scripts/entity/world/location", {
 		this.m.IsDespawningDefenders = false;
 
 		this.m.CombatLocation.CutDownTrees = true;
-		this.m.CombatLocation.Fortification = ::Const.Tactical.FortificationType.Palisade;
+		this.m.CombatLocation.Fortification = ::Const.Tactical.FortificationType.Walls;
 
 		this.m.Resources = 300;
 		this.setDefenderSpawnList(::Const.World.Spawn.BanditDefenders);
