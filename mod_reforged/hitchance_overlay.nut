@@ -60,6 +60,7 @@
 	},
 
 	__RecomputeInterval = 0.1,	// seconds; minimum time between two recomputes caused by dirty state (not by subject/tile changes)
+	__LabelHoverDelay = 0.1,	// seconds; see onHoverLeftToUI
 
 	__State = null,		// see reset
 
@@ -74,6 +75,7 @@
 			LastPositionKey = null,	// camera state and travelling labeled actors when positions were last sent, see getPositionKey
 			HexSideX = null,		// measured circumradius of a hex in world units, see getHexSideX
 			StatusIconRows = {},	// actor ID -> rows of status icons above its bars, see getCachedStatusIconRows
+			KeepLabelsUntil = null,	// real time until which the labels stay without a subject, see onHoverLeftToUI
 			Snapshot = null			// the data shown, see compute; labels are shown while it is set
 		};
 	}
@@ -1009,6 +1011,7 @@
 		local s = this.__State;
 		s.LastKey = null;
 		s.IsFrozen = false;
+		s.KeepLabelsUntil = null;
 		this.clearLabels();
 	}
 
@@ -1041,6 +1044,9 @@
 		if (!s.IsFrozen)
 		{
 			local subject = this.getSubject();
+			if (subject == null && s.KeepLabelsUntil != null && ::Time.getRealTimeF() < s.KeepLabelsUntil)
+				return;
+
 			if (subject == null || ::Tactical.getNavigator().isTravelling(subject.Entity))
 			{
 				this.clear();
@@ -1087,6 +1093,13 @@
 			s.LastPositionKey = positionKey;
 			this.callJS("RF_updateHitchanceLabelPositions", this.getLabelPositions(camera));
 		}
+	}
+
+	// Called when the mouse moved from a hovered character on the map onto the UI, which ends the hover. The UI may be
+	// one of our labels, but JS reports that only later (onLabelHovered), so the labels stay for a moment.
+	function onHoverLeftToUI()
+	{
+		this.__State.KeepLabelsUntil = ::Time.getRealTimeF() + this.__LabelHoverDelay;
 	}
 
 	// Called from JS when a label is hovered or unhovered (or forced unhovered when labels become click-through)

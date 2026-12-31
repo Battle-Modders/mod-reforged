@@ -2,6 +2,7 @@
 	// Playlist of songs that are played at the start of battle, while you haven't discovered any enemy yet
 	q.m.RF_NeutralCombatTracks <- ["music/rf_silent_music.ogg"];
 	q.m.__RF_IsPlayingRealCombatMusic <- false;
+	q.m.__RF_EntityHoveredOnMap <- null;	// The entity vanilla selected in the turn sequence bar because the mouse is over its tile
 
 	q.initMap = @(__original) { function initMap()
 	{
@@ -49,6 +50,31 @@
 			}
 		}
 	}}.onShow;
+
+	// Vanilla only deselects the hovered entity when the mouse reaches another tile of the map, not when it moves
+	// from the entity onto the UI. We deselect it there too, once the cursor is no longer above the entity's tile.
+	q.updateCursorAndTooltip = @(__original) { function updateCursorAndTooltip( _skillSelected = false )
+	{
+		__original(_skillSelected);
+
+		local hovered = ::Tactical.TurnSequenceBar.m.ActiveEntityMouseHover;
+		if (!::Cursor.isOverUI())
+		{
+			this.m.__RF_EntityHoveredOnMap = hovered;
+			return;
+		}
+
+		// The selection can also come from hovering a portrait in the turn sequence bar, which we must not end
+		if (hovered == null || hovered != this.m.__RF_EntityHoveredOnMap || ::Cursor.getX() == null)
+			return;
+
+		if (hovered.isPlacedOnMap() && hovered.getTile().ID == ::Tactical.getTile(::Tactical.screenToTile(::Cursor.getX(), ::Cursor.getY())).ID)
+			return;
+
+		this.m.__RF_EntityHoveredOnMap = null;
+		::Tactical.TurnSequenceBar.deselectEntity();
+		::Reforged.HitchanceOverlay.onHoverLeftToUI();
+	}}.updateCursorAndTooltip;
 
 	q.onBattleEnded = @(__original) { function onBattleEnded()
 	{
