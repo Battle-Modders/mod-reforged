@@ -77,8 +77,7 @@
 		if (statusEffects.len() != 0 || ::Reforged.Mod.ModSettings.getSetting("TacticalTooltip_HeaderForEmptyCategories").getValue() == true) ::Reforged.TacticalTooltip.pushSectionName(effectList, "Effects", currentID);
 		currentID++;
 
-		statusEffects.sort(@(_a,_b) _a.getName() <=> _b.getName());
-		// Sort injuries to the start of the status effects list
+		// Injuries first, then by name. This has to be a single sort because array.sort isn't stable.
 		statusEffects.sort(function( _a, _b ) {
 			if (_a.isType(::Const.SkillType.Injury) && !_b.isType(::Const.SkillType.Injury))
 			{
@@ -89,7 +88,7 @@
 				return 1;
 			}
 
-			return 0;
+			return _a.getName() <=> _b.getName();
 		});
 
 		local extraData = "entityId:" + _actor.getID();
