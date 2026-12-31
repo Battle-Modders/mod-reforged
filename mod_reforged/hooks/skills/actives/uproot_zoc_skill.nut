@@ -37,6 +37,11 @@
 	{
 		if (_skill == this && _targetEntity.isAlive() && _targetEntity.getType() != ::Const.EntityType.Schrat && _targetEntity.getType() != ::Const.EntityType.SchratSmall)
 		{
+			// Same conditions as in the vanilla root_skill
+			local targetProperties = _targetEntity.getCurrentProperties();
+			if (targetProperties.IsRooted || targetProperties.IsImmuneToRoot)
+				return;
+
 			_targetEntity.getSkills().add(::new("scripts/skills/effects/rooted_effect"));
 
 			local breakFree = ::new("scripts/skills/actives/break_free_skill");
