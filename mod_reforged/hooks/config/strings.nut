@@ -248,6 +248,7 @@ local vanillaDescriptions = [
 			Effects = [{
 				Type = ::UPD.EffectType.Passive,
 				Description = [
+					// No need to mention that this doesn't stack with other perks: the BagSlots concept states the maximum number of slots
 					"Unlock two extra [bag slots|Concept.BagSlots].",
 					"Items placed in [bags|Concept.BagSlots] no longer apply a penalty to [Maximum Fatigue|Concept.MaximumFatigue], except for two-handed weapons."
 				]
@@ -1344,6 +1345,7 @@ local vanillaDescriptions = [
 			{
 				Type = ::UPD.EffectType.Passive,
 				Description = [
+					// No need to mention that this doesn't stack with other perks: the BagSlots concept states the maximum number of slots
 					"Unlock two extra [bag slots|Concept.BagSlots]."
 				]
 			},
