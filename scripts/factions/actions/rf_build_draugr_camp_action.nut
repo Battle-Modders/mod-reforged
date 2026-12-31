@@ -2,7 +2,8 @@ this.rf_build_draugr_camp_action <- ::inherit("scripts/factions/faction_action",
 	m = {
 		MinY = 0.8, // Spawn camps at a minimum of this Y coordinate on world map
 		NumSettlements = 5, // Number of settlements to spawn
-		NumSettlementsCrisisAdd = 3 // Number of additional settlements to spawn during crisis
+		NumSettlementsCrisisAdd = 3, // Number of additional settlements to spawn during crisis
+		FirstFaneTries = 1000 // Number of random tiles to try for a Fane while there is none
 	},
 	function create()
 	{
@@ -53,21 +54,28 @@ this.rf_build_draugr_camp_action <- ::inherit("scripts/factions/faction_action",
 			}
 		}
 
-		// Guarantee at least 1 Fane at all times.
-		local locationToSpawn;
+		local fane = "scripts/entity/world/locations/rf_draugr_fane_location";
+		local locations = ::MSU.Class.WeightedContainer([
+			[::World.getTime().Days < 50 ? 6 : 3, "scripts/entity/world/locations/rf_draugr_barrows_location"],
+			[2, "scripts/entity/world/locations/rf_draugr_crypt_location"],
+			[1, fane]
+		]);
+
+		// Guarantee at least 1 Fane at all times. Few tiles are suitable for it, so we try many of them: otherwise the
+		// other locations would usually take all the slots first.
 		if (!hasFane)
 		{
-			locationToSpawn = "scripts/entity/world/locations/rf_draugr_fane_location";
-		}
-		else
-		{
-			locationToSpawn = ::MSU.Class.WeightedContainer([
-				[::World.getTime().Days < 50 ? 6 : 3, "scripts/entity/world/locations/rf_draugr_barrows_location"],
-				[2, "scripts/entity/world/locations/rf_draugr_crypt_location"],
-				[1, "scripts/entity/world/locations/rf_draugr_fane_location"]
-			]).roll();
+			local tile = this.getTileForSpawn(fane, this.m.FirstFaneTries);
+			if (tile != null)
+			{
+				return ::World.spawnLocation(fane, tile.Coords);
+			}
+
+			// There is no place for a Fane, so build one of the others
+			locations.remove(fane);
 		}
 
+		local locationToSpawn = locations.roll();
 		local tile = this.getTileForSpawn(locationToSpawn);
 
 		if (tile != null)
@@ -76,22 +84,25 @@ this.rf_build_draugr_camp_action <- ::inherit("scripts/factions/faction_action",
 		}
 	}
 
-	function getTileForSpawn( _locationScript )
+	function getTileForSpawn( _locationScript, _maxTries = null )
 	{
+		if (_maxTries == null)
+			_maxTries = ::Const.Factions.BuildCampTries;
+
 		switch (_locationScript)
 		{
 			case "scripts/entity/world/locations/rf_draugr_barrows_location":
 				if (::World.FactionManager.isUndeadScourge())
-					return this.getTileToSpawnLocation(::Const.Factions.BuildCampTries, [::Const.World.TerrainType.Mountains], 6, 14, 1000, 7, 7, null, this.m.MinY);
+					return this.getTileToSpawnLocation(_maxTries, [::Const.World.TerrainType.Mountains], 6, 14, 1000, 7, 7, null, this.m.MinY);
 				else
-					return this.getTileToSpawnLocation(::Const.Factions.BuildCampTries, [::Const.World.TerrainType.Mountains], 7, 20, 1000, 7, 7, null, this.m.MinY);
+					return this.getTileToSpawnLocation(_maxTries, [::Const.World.TerrainType.Mountains], 7, 20, 1000, 7, 7, null, this.m.MinY);
 				break;
 
 			case "scripts/entity/world/locations/rf_draugr_crypt_location":
 				if (::World.FactionManager.isUndeadScourge())
-					return this.getTileToSpawnLocation(::Const.Factions.BuildCampTries, [], 8, 18, 1000, 7, 7, null, this.m.MinY);
+					return this.getTileToSpawnLocation(_maxTries, [], 8, 18, 1000, 7, 7, null, this.m.MinY);
 				else
-					return this.getTileToSpawnLocation(::Const.Factions.BuildCampTries, [], 10, 20, 1000, 7, 7, null, this.m.MinY);
+					return this.getTileToSpawnLocation(_maxTries, [], 10, 20, 1000, 7, 7, null, this.m.MinY);
 				break;
 
 			case "scripts/entity/world/locations/rf_draugr_fane_location":
@@ -102,9 +113,9 @@ this.rf_build_draugr_camp_action <- ::inherit("scripts/factions/faction_action",
 				excludedTerrain = ::MSU.Table.values(excludedTerrain);
 
 				if (::World.FactionManager.isUndeadScourge())
-					return this.getTileToSpawnLocation(::Const.Factions.BuildCampTries, excludedTerrain, 8, 18, 1000, 7, 7, null, this.m.MinY);
+					return this.getTileToSpawnLocation(_maxTries, excludedTerrain, 8, 18, 1000, 7, 7, null, this.m.MinY);
 				else
-					return this.getTileToSpawnLocation(::Const.Factions.BuildCampTries, excludedTerrain, 10, 30, 1000, 7, 7, null, this.m.MinY);
+					return this.getTileToSpawnLocation(_maxTries, excludedTerrain, 10, 30, 1000, 7, 7, null, this.m.MinY);
 				break;
 		}
 
