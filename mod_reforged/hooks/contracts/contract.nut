@@ -335,12 +335,16 @@
 		return this.isNegotiated() ? "ui/icons/rf_contract_scroll_negotiated.png" : "ui/icons/contract_scroll.png";
 	}}.RF_getTooltipIcon;
 
-	// This is a close copy of how vanilla calculates their distance duration in getDaysRequiredToTravel
+	// This is a close copy of how vanilla calculates their distance duration in getDaysRequiredToTravel,
+	// but without rounding to full days.
 	q.getSecondsRequiredToTravel <- { function getSecondsRequiredToTravel( _numTiles, _speed, _onRoadOnly = false )
 	{
 		_speed *= ::Const.World.MovementSettings.GlobalMult;
 		if (_onRoadOnly) _speed *= ::Const.World.MovementSettings.RoadMult;
-		return _numTiles * 170.0 / _speed;
+		local seconds = _numTiles * 170.0 / _speed;
+		if (seconds > ::World.getTime().SecondsPerDay)
+			seconds *= 1.1;
+		return seconds;
 	}}.getSecondsRequiredToTravel;
 
 	// Returns a TooltipID used to bind the tooltip of the character/banner/destination being displayed

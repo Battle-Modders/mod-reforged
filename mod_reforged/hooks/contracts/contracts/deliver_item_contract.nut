@@ -15,4 +15,11 @@
 	{
 		return "To " + __original();
 	}}.RF_getOriginText;
+
+	q.RF_getDaysRequiredToTravel = @() { function RF_getDaysRequiredToTravel( _start, _end )
+	{
+		// Same value as %days% in the contract's text. Home and origin are the same for this contract,
+		// so the way to the destination, whose length by road vanilla stores in this flag, is the only one asked for.
+		return this.getSecondsRequiredToTravel(this.m.Flags.get("Distance"), ::Const.World.MovementSettings.Speed, true) / ::World.getTime().SecondsPerDay;
+	}}.RF_getDaysRequiredToTravel;
 });
