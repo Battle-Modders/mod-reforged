@@ -18,6 +18,8 @@ Only on the player's turn, never during AI turns (also not for hovering). In thi
 - **Movement preview** (`runMovementPreview`): the bro's `getTile()` returns the destination, tile properties make the destination occupied and the current tile empty and move his ZoC, terrain effects are swapped directly in `m.Skills`. Pitfalls:
   - Everything must be restored also after an error; a leftover switcheroo breaks the rest of the battle. It does its own MV preview updates (`doPreviewUpdate`) to reset MV's flags on errors.
   - Opponents that get a row are recalculated (`MV_doPreviewUpdate(false)`) *before* both halves: their defense can depend on the bro's position too.
+  - Skills don't use the `RF_Preview*` tile properties. They use `getPreviewMovement()` of Modular Vanilla (`Start`, `Destination` = the clicked tile, `End` = the last affordable tile) and return their values for the destination, e.g. `hasEnemy` of Formidable Approach.
+  - It exists as long as a path is selected, so everything calculated for the current tile (hover, attacks when leaving) runs in `MV_runWithoutPreviewMovement`.
   - The swapped-in terrain effect gets `m.Container` directly: `setContainer` has side effects through hooks.
 - **Opponent attack** (setting): Primary = first attack in skill bar order that can reach the bro (default), or best hit chance.
 - **Attacks on movement/arrival** follow vanilla `onAttackOfOpportunity`, including `onVerifyTarget` (`use()` checks it, e.g. height). By default (`HitchanceDisplay_ZOCAttacks` = Always) the tile tooltip lists them whatever the display settings: the user considers them more basic than the overlay. They add a warning to a label but create an opponent row only when opponents' chances are shown.

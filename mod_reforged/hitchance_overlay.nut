@@ -281,11 +281,12 @@
 		this.withComputing(function() {
 			if (!_subject.IsPreview)
 			{
-				this.addHitchances(_subject.Entity, _subject.Tile, ret, null, _subject.Skill);
+				// The player can have a path selected while hovering the active character
+				_subject.Entity.MV_runWithoutPreviewMovement(this.addHitchances, this, _subject.Entity, _subject.Tile, ret, null, _subject.Skill);
 				return;
 			}
 
-			this.addLeaveAttacks(_subject.Entity, ret);
+			_subject.Entity.MV_runWithoutPreviewMovement(this.addLeaveAttacks, this, _subject.Entity, ret);
 			this.runMovementPreview(_subject.Entity, _subject.Tile, function( _tag ) {
 				this.addArriveAttacks(ret, _tag);
 				this.addHitchances(_tag.Entity, _tag.DestTile, ret, _tag);
@@ -300,7 +301,7 @@
 	{
 		local ret = this.createSnapshot(this.getMoveSubject(_entity, _tile));
 		this.withComputing(function() {
-			this.addLeaveAttacks(_entity, ret);
+			_entity.MV_runWithoutPreviewMovement(this.addLeaveAttacks, this, _entity, ret);
 			this.runMovementPreview(_entity, _tile, @( _tag ) this.addArriveAttacks(ret, _tag));
 		});
 		return ret;
