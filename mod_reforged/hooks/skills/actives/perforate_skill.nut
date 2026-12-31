@@ -29,7 +29,8 @@
 			}
 		]);
 
-		if (this.m.MeleeSkillAdd != 0)
+		// Only player controlled characters have this modifier, see onAnySkillUsed
+		if (this.m.MeleeSkillAdd != 0 && this.getContainer().getActor().isPlayerControlled())
 		{
 			ret.push({
 				id = 10,
