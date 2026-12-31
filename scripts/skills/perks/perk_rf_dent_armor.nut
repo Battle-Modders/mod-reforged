@@ -20,7 +20,7 @@ this.perk_rf_dent_armor <- ::inherit("scripts/skills/skill", {
 			return;
 
 		local targetArmorItem = _bodyPart == ::Const.BodyPart.Head ? _targetEntity.getHeadItem() : _targetEntity.getBodyItem();
-		if (targetArmorItem == null || targetArmorItem.getArmorMax() <= this.m.RequiredArmorMax || ::Math.rand(1, 100) > this.m.Chance)
+		if (targetArmorItem == null || targetArmorItem.getArmorMax() < this.m.RequiredArmorMax || ::Math.rand(1, 100) > this.m.Chance)
 			return;
 
 		if (!this.RF_isNewSkillUseOrEntity(_targetEntity))
