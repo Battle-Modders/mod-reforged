@@ -30,15 +30,13 @@ this.rf_follow_up_skill <- ::inherit("scripts/skills/skill", {
 			text = "The damage dealt is reduced by " + ::MSU.Text.colorNegative("30%") + " and by an additional " + ::MSU.Text.colorNegative("10%") + " for every next attack up to a maximum of " + ::MSU.Text.colorNegative("90%")
 		});
 
-		if (this.getContainer().getActor().isEngagedInMelee())
-		{
-			ret.push({
-				id = 20,
-				type = "text",
-				icon = "ui/icons/warning.png",
-				text = ::Reforged.Mod.Tooltips.parseString(::MSU.Text.colorNegative("Cannot be used while [engaged|Concept.ZoneOfControl] in melee"))
-			});
-		}
+		local engagedText = "Cannot be used while [engaged|Concept.ZoneOfControl] in melee";
+		ret.push({
+			id = 20,
+			type = "text",
+			icon = "ui/icons/warning.png",
+			text = ::Reforged.Mod.Tooltips.parseString(this.getContainer().getActor().isEngagedInMelee() ? ::MSU.Text.colorNegative(engagedText) : engagedText)
+		});
 
 		if (!this.isEnabled())
 		{

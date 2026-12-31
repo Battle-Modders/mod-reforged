@@ -1271,11 +1271,11 @@ local vanillaDescriptions = [
 	}),
 	RF_FollowUp = ::UPD.getDescription({
 		Fluff = "\'When your buddy\'s hittin\' \'em, you hit \'em too!\'",
-		Requirement = "Melee Attack",
+		Requirement = "Two-Handed Melee Weapon",
 		Effects = [{
 			Type = ::UPD.EffectType.Active,
 			Description = [
-				"Unlocks the [$ $|Skill+rf_follow_up_skill] skill which allows you to attack enemies who are hit by your allies during your allies' [turn|Concept.Turn]."
+				"Unlocks the [$ $|Skill+rf_follow_up_skill] skill which allows you to attack enemies who are hit by your allies' melee attacks during your allies' [turn|Concept.Turn]."
 			]
 		}]
 	}),
@@ -1606,9 +1606,9 @@ local vanillaDescriptions = [
 		Effects = [{
 			Type = ::UPD.EffectType.Active,
 			Description = [
-				"Unlocks the [$ $|Skill+rf_passing_step_skill] skill which, immediately after a successful attack, allows you to move one tile ignoring [Zone of Control|Concept.ZoneOfControl] with reduced [Action Point|Concept.ActionPoints] cost and [Fatigue|Concept.Fatigue] cost of movement.",
+				"Unlocks the [$ $|Skill+rf_passing_step_skill] skill which, immediately after a successful attack, allows you to move one tile ignoring [Zone of Control|Concept.ZoneOfControl] with reduced [Action Point|Concept.ActionPoints] cost but " + ::MSU.Text.colorNegative("+2") + " [Fatigue|Concept.Fatigue] cost.",
 				"The target tile for the movement must be adjacent to an enemy.",
-				"Only works with Two-Handed swords or with One-Handed swords with the offhand free."
+				"Requires a cutting attack from a two-handed or double-gripped sword."
 			]
 		}]
 	}),
@@ -2112,7 +2112,7 @@ local vanillaDescriptions = [
 		Effects = [{
 			Type = ::UPD.EffectType.Passive,
 			Description = [
-				"Successful attacks apply the [$ $|Skill+rf_worn_down_effect] effect on the target.",
+				"Successful melee attacks apply the [$ $|Skill+rf_worn_down_effect] effect on the target.",
 				"Gain a stacking " + ::MSU.Text.colorPositive("20%") + " chance that an enemy requires two successful rolls to hit you per negative status effect affecting the enemy. Valid status effects include: [$ $|Skill+rf_worn_down_effect], [$ $|Skill+stunned_effect], [$ $|Skill+dazed_effect], [$ $|Skill+rf_rattled_effect], [$ $|Skill+net_effect], [$ $|Skill+sleeping_effect], [$ $|Skill+staggered_effect], [$ $|Skill+rooted_effect], [$ $|Skill+web_effect]."
 			]
 		}]
