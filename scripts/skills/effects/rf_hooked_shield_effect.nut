@@ -122,7 +122,8 @@ this.rf_hooked_shield_effect <- ::inherit("scripts/skills/skill", {
 
 	function onGetHitFactorsAsTarget( _skill, _targetTile, _tooltip )
 	{
-		if (this.isHidden())
+		// Skills that ignore shields get no bonus, see onBeingAttacked
+		if (!_skill.m.IsShieldRelevant || this.isHidden())
 			return;
 
 		local shield = this.getContainer().getActor().getOffhandItem();
