@@ -10,12 +10,6 @@
 	q.getTooltip = @() { function getTooltip()
 	{
 		local ret = this.skill.getDefaultUtilityTooltip();
-		ret.push({
-			id = 20,
-			type = "text",
-			icon = "ui/icons/warning.png",
-			text = ::Reforged.Mod.Tooltips.parseString("Can only be used once every " + ::MSU.Text.colorNegative(this.m.Cooldown) + " [turns|Concept.Turn]")
-		});
 		if (this.getContainer().getActor().isEngagedInMelee())
 		{
 			ret.push({
