@@ -14,11 +14,14 @@ this.perk_rf_savage_strength <- ::inherit("scripts/skills/skill", {
 
 	function onAfterUpdate( _properties )
 	{
-		foreach (skill in this.getContainer().getAllSkillsOfType(::Const.SkillType.Active))
+		foreach (item in this.getContainer().getActor().getItems().getAllItems())
 		{
-			if (skill.m.IsWeaponSkill)
+			if (!item.isItemType(::Const.Items.ItemType.Weapon))
+				continue;
+
+			foreach (s in item.getSkills())
 			{
-				skill.m.FatigueCostMult *= this.m.Mult;
+				s.m.FatigueCostMult *= this.m.Mult;
 			}
 		}
 	}
