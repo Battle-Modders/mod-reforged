@@ -16,7 +16,7 @@ on:
       include_diffs:
         description: 'Include code diffs in AI context for better summaries'
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
